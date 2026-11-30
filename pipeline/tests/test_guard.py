@@ -41,3 +41,15 @@ def test_enrichment_main_does_not_write_when_shrinking(tmp_path, monkeypatch):
         refresh_enrichment.main()
     assert exc.value.code == 1
     assert target.read_bytes() == before
+
+
+def test_enrichment_main_skips_identical_snapshot(tmp_path, monkeypatch, capsys):
+    target = tmp_path / "enrichment.parquet"
+    pd.DataFrame({"a": range(10)}).to_parquet(target, index=False)
+    mtime = target.stat().st_mtime_ns
+    monkeypatch.setattr(refresh_enrichment, "ENRICHMENT", target)
+    monkeypatch.setattr(refresh_enrichment.kagglehub, "dataset_download", lambda d: str(tmp_path))
+    monkeypatch.setattr(refresh_enrichment, "build_snapshot", lambda a, b: pd.DataFrame({"a": range(10)}))
+    refresh_enrichment.main()
+    assert target.stat().st_mtime_ns == mtime
+    assert "Unchanged" in capsys.readouterr().out

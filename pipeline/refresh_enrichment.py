@@ -135,6 +135,10 @@ def main() -> None:
     snapshot = build_snapshot(jerzy_dir, mdabbert_dir)
     previous = pq.ParquetFile(ENRICHMENT).metadata.num_rows if ENRICHMENT.exists() else None
     ensure_enough_rows(ENRICHMENT.name, len(snapshot), previous)
+    # Parquet bytes vary between writes of identical data: skip the write so the monthly run makes no empty commit.
+    if previous is not None and pd.read_parquet(ENRICHMENT).equals(snapshot):
+        print(f"Unchanged {ENRICHMENT} ({len(snapshot)} rows)")
+        return
     ENRICHMENT.parent.mkdir(parents=True, exist_ok=True)
     snapshot.to_parquet(ENRICHMENT, index=False)
     by_source = snapshot.groupby("source")["date"].agg(["count", "min", "max"])
