@@ -23,6 +23,7 @@ import urllib.request
 import pandas as pd
 
 from pipeline.data import normalize_name
+from pipeline.guard import ensure_enough_rows
 from pipeline.paths import PROCESSED, ROOT
 
 SNAPSHOT = ROOT / "data" / "raw" / "photos.csv"
@@ -127,6 +128,11 @@ def refresh() -> int:
     found = match(fighters, _sparql(Q_BY_ID), _sparql(Q_BY_NAME))
     info = _image_info(sorted(set(found.values())))
     rows = [{"slug": s, "file": f, **info[f]} for s, f in sorted(found.items()) if f in info]
+    previous = None
+    if SNAPSHOT.exists():
+        with SNAPSHOT.open(newline="", encoding="utf-8") as fh:
+            previous = sum(1 for _ in csv.DictReader(fh))
+    ensure_enough_rows(SNAPSHOT.name, len(rows), previous)
     SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
     with SNAPSHOT.open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=COLUMNS)

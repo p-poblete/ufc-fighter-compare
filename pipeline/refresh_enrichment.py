@@ -16,6 +16,7 @@ import kagglehub
 import pandas as pd
 import pyarrow.parquet as pq
 
+from pipeline.guard import ensure_enough_rows
 from pipeline.paths import ENRICHMENT
 from pipeline.sources import american_to_decimal
 
@@ -132,6 +133,8 @@ def main() -> None:
     jerzy_dir = Path(kagglehub.dataset_download(JERZY))
     mdabbert_dir = Path(kagglehub.dataset_download(MDABBERT))
     snapshot = build_snapshot(jerzy_dir, mdabbert_dir)
+    previous = pq.ParquetFile(ENRICHMENT).metadata.num_rows if ENRICHMENT.exists() else None
+    ensure_enough_rows(ENRICHMENT.name, len(snapshot), previous)
     ENRICHMENT.parent.mkdir(parents=True, exist_ok=True)
     snapshot.to_parquet(ENRICHMENT, index=False)
     by_source = snapshot.groupby("source")["date"].agg(["count", "min", "max"])

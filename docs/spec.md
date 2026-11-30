@@ -2,7 +2,7 @@
 
 > Fase 1 (Elefante) del Método de trabajo con IA. Debe permitir construir **sin preguntar**: lo que no esté aquí no existe.
 
-Versión: 0.2 · Fecha: 2026-11-23 · Estado: aprobada (Piero, 2026-11-23) · Ampliación v0.8 (§11), decisiones cerradas 2026-11-25 · Ampliación v0.9 (§12), decisiones de Piero 2026-11-28
+Versión: 0.2 · Fecha: 2026-11-23 · Estado: aprobada (Piero, 2026-11-23) · Ampliación v0.8 (§11), decisiones cerradas 2026-11-25 · Ampliación v0.9 (§12), decisiones de Piero 2026-11-28 · Ampliación v0.10 (§13), borrador 2026-11-29
 
 ## 1. Encuadre
 
@@ -261,6 +261,8 @@ JSON para la web:
 
 ### 6.4 Actualización semanal
 
+> Sustituida por la §13 (v0.10); el texto de abajo se conserva como registro.
+
 `.github/workflows/update-data.yml`: los martes a las 06:00 UTC (y a mano con `workflow_dispatch`) ejecuta `python -m pipeline.build`, corre `pytest` y, si `data/processed/fights.parquet` cambió, hace commit en `main` de `data/` y `web/public/data/` con el mensaje «Update data YYYY-MM-DD». Solo descarga Almanac; el snapshot de enriquecimiento se renueva a mano con `python -m pipeline.refresh_enrichment` cuando Kaggle publique una versión nueva.
 
 - **Dependencias externas y su coste:** GitHub (gratis), Cloudflare Pages (gratis), Kaggle (gratis, sin credenciales para datasets públicos; solo en `refresh_enrichment`).
@@ -299,6 +301,7 @@ JSON para la web:
 | 2026-11-25 | Funcionalidad de §11, ronda 2 (revisor nuevo) | LISTO CON CAMBIOS | 12/12: «mejor» de la tabla de grupos por percentil con SApM invertido; SApM invertido en el índice; casos límite de «Add to group», 4 y repetidos, y Ctrl+K «Compare as group»; contrato `belts`; la primera vista se desplaza si no cabe y CA16 con par de contenido máximo; foco e `inert` del volteo; «primera pelea UFC desde 2010» en lugar de debut; PNG remaquetado a 1200 px, nombres por vista y caída a descarga; percentil de grupos con peleadores sin división o sin datos; órdenes secundarios y desempates; fecha de corte de títulos; validación de `division` e `interim` | — |
 | 2026-11-28 | Funcionalidad del borrador §12 (1 revisor) | NO LISTO (por las decisiones abiertas P1–P8) | 12/12: rango único del bloque con pestañas y adaptación de `drawCharts`; pestaña de la portada en la URL y tras cambiar de par; exportar solo la vista activa; rejilla del perfil (col--mid partido, función propia, sin `alignRadar`, sin peleas = radar a todo el ancho); CA35 para la barra; similares por percentil de división, mismo género y división, población del percentil y desempate por slug; «mismas filas» = mismo conjunto y orden con contador; récord profesional (no hay récord UFC en `directory.json`); `fights.length`; `?chart=` inválido y `replaceState`; Line con 0/1 puntos y formas; cadenas exactas de CA29, títulos del cliente y prefijo del PNG | — |
 | 2026-11-28 | Funcionalidad de §12 con decisiones de Piero, ronda 2 (revisor nuevo) | LISTO CON CAMBIOS | 12/12: apodo `k` nuevo en `directory.json`; `pairQuery`, `groupQuery` y `popstate` conservan `chart`/`mode`; modo por defecto Line en el perfil (CA22) y Points en portada y grupos; diálogo de pelea en grupos con tono `solo` y color del peleador; `similar` sin percentil de división = «No data» y 0 candidatos = `[]` con mensaje; controles no usados ocultos con su valor; «Other» en Methods; sin tablas laterales en grupos; Returns/Line sin media y con break-even; Compare de la tabla `/?a=<slug>`; «todas las entradas» en lugar de 2.304; propuesta de barra copiada en §12.3 antes del corte 6 | — |
+| 2026-11-29 | Funcionalidad de §13 (1 revisor) | LISTO CON CAMBIOS | 8/8: se mantiene `pipeline/requirements.txt` (+numpy) en lugar de duplicarlo; grupo `data-main` compartido y `pull --rebase` antes del push; umbral del 95 % de filas en fotos y enriquecimiento; `freshness` a 35 días por los parones del calendario; CA36 sin la caché de un clon limpio; `git add` solo de `data` y `web/public/data`; fecha UTC en «Update sources»; `meta.json` ausente o inválido | — |
 
 ## 11. Ampliación v0.8 (revisión de Piero del 2026-11-24)
 
@@ -441,3 +444,74 @@ Origen: nota del vault `Proyectos/UFC/UFC - Pendientes.md`. Estado: **decisiones
 | 6. Logo y barra | Logo con `logo-design` y barra revisada con él. | CA29, CA35 | — |
 
 Orden: 1 → 2 → 3, luego 4, 5 y 6. Cada corte con commit propio y revisión censor; minos al final.
+
+## 13. Ampliación v0.10: actualización automática y continuidad entre módulos (2026-11-29)
+
+Origen: Piero, 2026-11-29: «un proyecto serio que se debe actualizar solo, independientemente de mí». Estado: **P2–P4 decididas por Piero (2026-11-29); P1 se resuelve en el corte 3; pez dorado LISTO CON CAMBIOS, aplicados (§10). Lista para `/minerva`.** La §6.4 ya describía el workflow semanal, pero nunca se construyó: no hay `.github/` en el repositorio. Esta sección la sustituye.
+
+**Decisión de enfoque:** no se usan polling ni WebSockets. Los datos cambian una vez por semana como mucho, al ritmo de los eventos. La web es estática y no tiene servidor que mantenga conexiones. Lo automático es *producir y publicar* los datos (GitHub Actions + el despliegue de Cloudflare Pages en cada push), no *empujarlos* al navegador.
+
+### 13.1 Qué entra
+
+| # | Pieza | Definición |
+|---|---|---|
+| 1 | Dependencias fijadas | Se mantiene `pipeline/requirements.txt` (el que citan §6, §6.1 y el README) y se le añade `numpy==2.5.5`, la única que falta respecto al `.venv` (las demás ya coinciden: pandas 3.1.1, pyarrow 26.0.1, kagglehub 1.0.3, pytest 9.2.0, ruff 0.17.6). Los workflows instalan con `pip install -r pipeline/requirements.txt`. No se crea un segundo archivo. |
+| 2 | Workflow semanal | `.github/workflows/update-data.yml`. Se ejecuta los martes a las 06:00 UTC (`cron: "0 6 * * 2"`) y a mano (`workflow_dispatch`). Pasos: checkout → Python 3.12 con caché de pip → `pip install -r pipeline/requirements.txt` → `ruff check pipeline` → `pytest` → `python -m pipeline.build` (sale con 1 si `validate` falla y no escribe nada) → Node 22 y `npm ci && npm run check && npm run build` en `web/` (para no publicar una web rota) → si `git status --porcelain data web/public/data` no está vacío: `git add data web/public/data` (solo esas rutas, nunca `-A`), commit como `github-actions[bot]` con el mensaje «Update data YYYY-MM-DD» (fecha = `data_through` de `meta.json`), `git pull --rebase origin main` y `git push origin HEAD:main`. Si el rebase da conflicto (solo posible en esas rutas), la ejecución falla sin publicar y la siguiente lo regenera. Si no hay cambios, termina sin commit. `permissions: contents: write`, `concurrency: { group: data-main, cancel-in-progress: false }` (compartido con #4: nunca corren dos a la vez), `timeout-minutes: 20`. |
+| 3 | Aviso de datos parados | `pipeline/freshness.py` (`python -m pipeline.freshness`): lee `web/public/data/meta.json`, sale con 1 y el mensaje `STALE: data through <fecha>, <n> days old` si `data_through` tiene más de `MAX_AGE_DAYS = 35` días respecto a la fecha UTC de la ejecución; si no, sale con 0. Si `meta.json` falta, no es JSON o `data_through` no es una fecha `YYYY-MM-DD`, sale con 1 y `STALE: meta.json missing or invalid`. Umbral de 35 y no 21: `data_through` es la fecha de la última pelea (§6.3) y no avanza en los parones del calendario (habitualmente 3–4 semanas entre diciembre y enero); con 35 días esos parones no dan falsas alarmas y una fuente parada se detecta en unas 5 semanas. El README avisa de que un parón excepcional más largo puede ponerlo en rojo sin que sea un fallo. Es el último paso del workflow semanal y se ejecuta también cuando no hay cambios. Un fallo marca la ejecución en rojo y GitHub envía su correo de fallo. Así, que Almanac deje de actualizarse no pasa en silencio. |
+| 4 | Workflow mensual de enriquecimiento | `.github/workflows/refresh-sources.yml`: el día 1 de cada mes a las 07:00 UTC y a mano. Ejecuta `python -m pipeline.refresh_enrichment` (Kaggle) y `python -m pipeline.photos` (Wikidata/Commons, para fotos de peleadores nuevos), luego `pipeline.build`, `pytest` y el build web como en #2. **Protección contra respuestas parciales:** `refresh_enrichment.main()` y `photos.refresh()` cuentan las filas del archivo existente antes de sobrescribirlo; si el resultado nuevo tiene menos del 95 % (`MIN_KEEP = 0.95`), no escriben nada y salen con 1 (`ERROR: <archivo>: <nuevas> rows < 95% of <anteriores>`). Sin archivo previo, escriben. Si hay cambios, commit directo en `main` «Update sources YYYY-MM-DD» (fecha UTC de la ejecución; P2), con las mismas rutas, rebase, push y grupo `data-main` que #2. `styles.py` no entra: su fuente es una instantánea fija de TidyTuesday (2026-07-07). |
+| 5 | Caché HTTP de los JSON | Comprobar con `curl -sI https://ufc-fighter-compare.pages.dev/data/meta.json` qué `Cache-Control` envía Cloudflare. Si es `max-age=0, must-revalidate` (lo habitual en Pages), no se toca nada y se anota aquí. Si es más largo, se añade `web/public/_headers` con `/data/*` → `Cache-Control: public, max-age=0, must-revalidate`. La caché en memoria de `loadFighter` (`data.ts:171`) dura lo que dura la pestaña y no cambia. **Resultado (2026-11-29):** `meta.json`, `index.json` y `fighters/islam-makhachev.json` responden `cache-control: public, max-age=0, must-revalidate` con `etag`; no se añade `_headers`. |
+| 7 | Continuidad entre módulos | Piero, 2026-11-29: «si cambio de módulo se borra lo que estaba viendo en la comparación». Hoy el estado de cada módulo vive solo en su URL (`?a=&b=&chart=&mode=` en `/`, `?f=…` en `/groups/` y los filtros en `/fighters/`), pero la barra (`Base.astro:21-26`) y el logo (`Base.astro:55`) enlazan a rutas sin query: al volver, `/` cae en el par destacado. Nuevo `web/src/lib/last-view.ts`, cargado desde `Base.astro` en todas las páginas: (a) en `pagehide` guarda `location.search` de la página actual en `sessionStorage` con la clave `fc-last:/`, `fc-last:/fighters/` o `fc-last:/groups/` según `location.pathname` (los perfiles `/fighters/<slug>/` y `/method/` no guardan nada); (b) al cargar y al volver desde la caché de ida y vuelta (`pageshow` con `persisted`), reescribe el `href` de los enlaces de la barra a esos tres módulos, y el del logo (que lleva a Compare), como `<ruta><query guardada>` si hay una query guardada no vacía; el enlace del módulo en el que se está conserva su ruta sin query (su query guardada puede ser más vieja que la URL actual). Así, salir de la comparación A vs B hacia Groups, un perfil o Fighters y volver con «Compare» o el logo restaura A vs B con su pestaña y modo; igual con el grupo y los filtros del directorio. `/` sin parámetros, abierto desde fuera, una pestaña nueva o un enlace compartido, sigue mostrando el par destacado: solo los enlaces internos llevan el estado. `sessionStorage` (por pestaña y hasta cerrarla), no `localStorage`: una visita nueva empieza limpia, como hoy. Todo acceso a `sessionStorage` va en `try/catch`; si falla, los enlaces quedan como hoy. La validación del contenido la hace cada módulo con sus reglas de URL (slugs inexistentes, etc.). |
+| 6 | Documentación | README: sección «Actualización de datos» (qué corre, cuándo, cómo lanzarlo a mano y qué hacer si falla). §6.4 pasa a remitir aquí. §7 añade el secreto de Kaggle si P1 lo exige. |
+
+### 13.2 Fuera de alcance
+
+- Polling, SSE o WebSockets en el cliente; avisar en una pestaña abierta de que hay datos nuevos.
+- Resultados en vivo durante los eventos.
+- Actualizar `data/raw/champions.csv` (títulos) automáticamente: no hay una fuente fiable y abierta. Sigue siendo manual (riesgo en §13.5).
+- Fuentes de cuotas nuevas.
+- Dependabot y actualización automática de dependencias.
+- Recordar la vista entre visitas (`localStorage`), service worker o modo sin conexión.
+
+### 13.3 Criterios de aceptación v0.10
+
+- [x] CA36. Dado un clon limpio con Python 3.12, cuando se ejecuta `pip install -r pipeline/requirements.txt && pytest && python -m pipeline.build` (descarga Almanac; con `--offline` reutiliza la caché si existe), entonces todo pasa sin instalar nada más.
+- [ ] CA37 (tras el push). Dado `update-data.yml`, cuando se lanza con `workflow_dispatch` y Almanac tiene peleas nuevas, entonces aparece en `main` un commit «Update data YYYY-MM-DD» de `github-actions[bot]` que solo toca `data/` y `web/public/data/`, y Cloudflare Pages despliega ese commit (la fecha de datos de la demo cambia).
+- [ ] CA38 (tras el push). Dado que no hay datos nuevos, cuando corre el workflow, entonces termina en verde sin commit.
+- [x] CA39. Dado un fallo de `pytest`, `validate`, `tsc` o `astro build`, cuando corre el workflow, entonces no hay commit ni push, la ejecución queda en rojo y la demo sigue con los datos anteriores. Si `main` avanzó durante la ejecución, el commit del bot se rebasa sobre él y se publica; si el rebase da conflicto, la ejecución falla sin publicar.
+- [x] CA40. Dado un `meta.json` con `data_through` de hace 36 días, `python -m pipeline.freshness` sale con 1 y el mensaje `STALE…`; con 35 días o menos sale con 0; sin `meta.json` o con `data_through` ausente o mal formado sale con 1 y `STALE: meta.json missing or invalid`. Tiene tests con la fecha inyectada.
+- [ ] CA41 (tras el push). Dado `refresh-sources.yml` lanzado a mano, cuando Kaggle o Wikidata traen cambios, entonces se publican con un commit directo en `main` «Update sources YYYY-MM-DD» (P2). Si `photos.csv` o `enrichment.parquet` saldrían con menos del 95 % de sus filas anteriores, no se escribe ni se publica nada y la ejecución queda en rojo (con tests de ese umbral); sin cambios, termina en verde sin hacer nada.
+- [x] CA42. Las cabeceras de `/data/*` en la demo obligan a revalidar (`max-age=0` o equivalente); el resultado de `curl -sI` queda anotado en §13.1 #5.
+- [x] CA43. El README explica la actualización y cómo lanzarla a mano.
+- [x] CA44. Dado `/?a=islam-makhachev&b=alex-pereira&chart=returns&mode=line`, cuando se va a Groups, a Fighters o a un perfil y se vuelve con «Compare» o con el logo, entonces se ve ese mismo par con la pestaña Returns en Line (la URL es la misma). Igual para `/groups/?f=…` al volver con «Groups» y para los filtros de `/fighters/` al volver con «Fighters».
+- [x] CA45. Dado una pestaña nueva o un enlace externo a `/` sin parámetros, entonces se ve el par destacado aunque otra pestaña tenga una comparación guardada.
+- [x] CA46. Con `sessionStorage` bloqueado (lanza al acceder), las páginas cargan sin errores en consola y los enlaces apuntan a las rutas sin query, como hoy.
+
+### 13.4 Cortes
+
+| Corte | Qué se puede enseñar | Criterios | Depende de |
+|---|---|---|---|
+| 1. Dependencias y workflow semanal | Una ejecución manual en Actions en verde y, si hay datos, su commit desplegado. | CA36–CA39 | — |
+| 2. Aviso de datos parados | `freshness.py` con tests y como último paso del workflow. | CA40 | corte 1 |
+| 3. Enriquecimiento mensual | Ejecución manual de `refresh-sources.yml`. | CA41 | corte 1, P1, P2 |
+| 4. Caché y documentación | `curl -sI` anotado, `_headers` si hace falta, README. | CA42, CA43 | — |
+| 5. Continuidad entre módulos | `last-view.ts` y enlaces de la barra y el logo que restauran la última vista; comprobado en el navegador (Playwright) en local. | CA44–CA46 | — |
+
+Cada corte con commit propio y revisión de censor; minos al final. CA37 y CA41 solo se pueden comprobar en GitHub después del push, así que la verificación final de esos cortes es la ejecución manual del workflow tras subirlo.
+
+### 13.5 Riesgos
+
+| Riesgo | Probabilidad | Plan |
+|---|---|---|
+| GitHub desactiva los workflows programados de un repo público tras 60 días sin actividad | Media (si hay pausa entre temporadas o Almanac se para) | Los commits del bot cuentan como actividad. Si llega el aviso de desactivación por correo, se reactiva con un clic. Se anota en el README. |
+| Un push hecho con `GITHUB_TOKEN` no dispara otros workflows | Baja | Cloudflare Pages despliega con su app de GitHub, no con un workflow, así que no le afecta. Se comprueba en CA37. |
+| UFC-Almanac deja de actualizarse o cambia su formato | Media | `validate` impide publicar (CA39) y `freshness` avisa a las 5 semanas (CA40). Alternativa ya anotada en §8: `neelagiriaditya/ufc-scraper`. |
+| `kagglehub` exige credenciales en CI aunque los datasets sean públicos | Media | P1: secrets `KAGGLE_USERNAME` y `KAGGLE_KEY` en el repositorio, nunca en archivos. |
+| Los parquet no son idénticos byte a byte entre versiones de pyarrow y generan commits sin cambios reales | Baja (versiones fijadas) | La condición de commit mira `web/public/data` y `data/`. Si aparecen commits vacíos de contenido, se compara solo `web/public/data/meta.json` + `index.json`. |
+| `champions.csv` se queda desfasado tras un cambio de título | Alta con el tiempo | Manual, fuera de alcance (§13.2). P4 decide si `freshness` avisa también por su antigüedad. |
+
+### 13.6 Preguntas abiertas
+
+- [x] P1. ¿Funciona `kagglehub` sin credenciales en Actions? · se comprueba en el corte 3; si no, Piero crea el token de Kaggle y los secrets · Piero. Resultado 2026-11-29: en local `kagglehub` descarga los dos datasets públicos sin credenciales (no hay `~/.kaggle`); el workflow no pasa secrets. Se confirma en la primera ejecución de `refresh-sources.yml`.
+- [x] P2. Enriquecimiento mensual: ¿commit directo en `main` si todo pasa (propuesta: sí, mismo criterio que el semanal, porque así no depende de Piero) o pull request para revisarlo a mano? · Piero, 2026-11-29: **commit directo** en `main`.
+- [x] P3. ¿Martes 06:00 UTC (01:00 del martes en Perú) sigue valiendo para la semanal, sabiendo que Almanac suele actualizarse tras el evento del sábado? · Piero, 2026-11-29: **sí**, martes 06:00 UTC.
+- [x] P4. ¿Avisar también si `champions.csv` lleva más de N días sin tocarse? Propuesta: no; los títulos cambian pocas veces al año y el aviso se volvería ruido · Piero, 2026-11-29: **no**.

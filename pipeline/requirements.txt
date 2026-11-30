@@ -3,3 +3,4 @@ pyarrow==26.0.1
 kagglehub==1.0.3
 pytest==9.2.0
 ruff==0.17.6
+numpy==2.5.5
