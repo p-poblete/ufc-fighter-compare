@@ -1,6 +1,6 @@
 # Contexto de sesión — ufc-fighter-compare
 
-Actualizado: 2026-11-27
+Actualizado: 2026-11-29
 
 ## Estado
 - Repo público https://github.com/p-poblete/ufc-fighter-compare. Spec v0.2 aprobada en `docs/spec.md`.
@@ -90,3 +90,15 @@ Actualizado: 2026-11-27
 - Corte 6 cerrado: logo octógono partido D1 (2f07f7e); perfil con Fighters alike bajo el historial (ad7d355); barra «Cartelera» elegida por Piero (B; P2 = estaba muy sosa; presencia: dejar como está) en 763ea5c. Comprobación visual de cortes 1–5: Piero OK. Menor: la búsqueda se centra entre nav e iconos, no en el hueco exacto.
 - Minos (2 rondas): APROBADO CON MENORES tras arreglar CA29 (logo en el PNG) y registrar D1 (Piero asume el octógono). Push hecho.
 - Menores abiertos: `esc` en slugs de href (render.ts:288), `lf` ISO en la tabla del directorio (formato: Piero), descripción de Length «per fighter» en el perfil (render.ts:493), `tabindex="0"` en tabpanels, marcar CA28–CA35, PNG exportado sin mirar con el logo.
+
+## v0.10 (2026-11-29)
+- Estado: v0.10 (spec §13) aprobada por minos (sin bloqueantes) y cerbero (sin críticos). Commit 36d903c en local, sin push.
+- Decisiones de Piero (2026-11-29): sin polling ni WebSockets (web estática); actualización por GitHub Actions; enriquecimiento mensual con commit directo; martes 06:00 UTC; sin aviso por champions.csv; freshness a 35 días; continuidad entre módulos con sessionStorage.
+- Contenido: `.github/workflows/update-data.yml` (semanal), `refresh-sources.yml` (mensual, guard del 95 % de filas), `pipeline/freshness.py` y `guard.py` con tests, `web/src/lib/last-view.ts`, README.
+- Verificaciones: 117 tests, tsc y build OK. P1: kagglehub sin credenciales en local (sin comprobar).
+- Pendiente: push (con confirmación de Piero); lanzar a mano los dos workflows desde Actions para comprobar CA37, CA38, CA41 y P1; luego marcar esas casillas en spec §13.3.
+- Seguridad (cerbero, fuera del diff, sin arreglar): aceptar solo https:// en license_url/page de photos.py (render.ts:134); revisar tip.innerHTML con label sin escapar (charts.ts:204). npm audit y pip-audit sin ejecutar.
+
+### Siguiente paso (v0.10)
+1. Confirmar push a Piero; después lanzar los workflows a mano y marcar CA37, CA38, CA41 y P1 en spec §13.3.
+2. Arreglos de seguridad anotados por cerbero (https en photos.py; escapar label en charts.ts).
