@@ -134,6 +134,7 @@ export interface FightStats {
 }
 
 export interface Fight {
+  id: string;
   date: string;
   opponent: string;
   opponent_slug: string;

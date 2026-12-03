@@ -1,0 +1,39 @@
+---
+// One static page per fight: face-off header, then Result and Betting (left), Striking and Grappling (right), Career context and Same night below.
+import Base from "../../layouts/Base.astro";
+import { allFights, careerContext, sameNight } from "../../lib/fights-build";
+import { esc } from "../../lib/format";
+import { RESULT, faceoff, fightBetting, fightContext, fightGrappling, fightResult, fightSameNight, fightStriking } from "../../lib/render";
+
+export async function getStaticPaths() {
+  return (await allFights()).map((p) => ({ params: { id: p.id }, props: { pair: p } }));
+}
+
+const { pair } = Astro.props;
+const { a, b } = pair;
+const x = a.x;
+const ctx = await Promise.all([a, b].map(async (s) => ({ name: s.f.name, ...(await careerContext(s.f.slug, pair.id)) })));
+const night = (await sameNight(pair.id, x.date)).map((p) => ({ id: p.id, a: p.a.f.name, b: p.b.f.name, x: p.a.x }));
+const short = new Date(`${x.date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const verdict = x.result === "W" ? `${a.f.name} def. ${b.f.name}` : `${a.f.name} vs ${b.f.name}: ${RESULT[x.result].toLowerCase()}`;
+const desc = `${verdict} by ${x.method_detail || x.method}${x.round ? `, round ${x.round}` : ""}${x.weight_class ? ` · ${x.weight_class}` : ""}${x.title ? " (title bout)" : ""} · ${short}.`;
+---
+
+<Base title={`${a.f.name} vs ${b.f.name} · ${short} · UFC Fighter Compare`} description={desc} glow="pair">
+  <main class="wide fview" data-tone="a">
+    <div class="fview__head">
+      <Fragment set:html={faceoff(a.f, x, { level: "h1", links: true })} />
+      <p class="dlg__actions"><a class="cta" href={`/?a=${a.f.slug}&b=${b.f.slug}`}>Compare {a.f.name} and {b.f.name}</a></p>
+    </div>
+    <div class="fview__grid">
+      <div class="fview__col">
+        <Fragment set:html={fightResult(x) + fightBetting(x, a.f.name, b.f.name)} />
+      </div>
+      <div class="fview__col">
+        <Fragment set:html={fightStriking(x.stats, b.x.stats, a.f.name, b.f.name) + fightGrappling(x.stats, b.x.stats)} />
+      </div>
+    </div>
+    <Fragment set:html={fightContext(ctx)} />
+    <Fragment set:html={fightSameNight(night)} />
+  </main>
+</Base>

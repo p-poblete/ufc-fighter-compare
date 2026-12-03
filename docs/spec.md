@@ -75,13 +75,13 @@ Cada bloque es un módulo con nombre interno (`data-module`), una pregunta que r
 | `corner.identity` | ¿Quién es? | Nombre (enlace al perfil), apodo, división, arquetipo, esquina. Datos físicos solo si no hay `duel.matchup` en la vista (perfil o un solo lado). |
 | `corner.record` | ¿Cómo le va? | Récord profesional, racha actual y forma de toda la carrera (un cuadro por pelea; las UFC desde 2010 se abren en `fight.dialog`, salvo en móvil, donde se abren desde el historial). |
 | `corner.finishes` | ¿Cómo terminan sus peleas? | Reparto por método de victorias y derrotas (M2). |
-| `corner.history` | ¿Contra quién ha peleado? | Lista de peleas UFC; cada fila entera abre `fight.dialog`. |
+| `corner.history` | ¿Contra quién ha peleado? | Lista de peleas UFC; cada fila entera abre `fight.dialog` (en `/fighters/<slug>/`, desde v0.11, enlaza a la vista de pelea `/fights/<id>/`, §14). |
 | `duel.matchup` | ¿Quién llega mejor? | Tasa de victorias y de finalización con flecha verde/roja (sin «Edge»; sin flecha si la cifra mostrada es igual); tale of the tape con flechas verde/roja en altura y alcance y neutras (gris) en edad y peso, (edad, altura, alcance, peso, guardia) con la diferencia escrita. |
 | `duel.style` | ¿Cómo pelea cada uno? | Radar grande con selector de capa (los dos, A, B) y ficha técnica de 8 métricas (percentil y valor real). |
 | `fights.performance` | ¿Cómo ha rendido pelea a pelea? | Dispersión por fecha con selector de métrica y de periodo. Fila completa. |
 | `fights.returns` | ¿Ha dado dinero apostarle? | Dispersión de retorno por pelea, ROI por tipo de cuota de los dos y victorias reales frente a esperadas, todo según el periodo. Fila completa. Sustituye a la columna de apuestas. |
 | `fights.length` | ¿Cuánto duran sus peleas? | Histograma de minutos, media y % a decisión según el periodo. Fila completa. |
-| `fight.dialog` | ¿Qué pasó en esa pelea? | Diálogo con fecha, división, método, asalto y tiempo, cuotas y probabilidad justa, retorno de 100 y estadísticas de los dos peleadores; enlaces a la comparación y al perfil del rival. |
+| `fight.dialog` | ¿Qué pasó en esa pelea? | Diálogo con fecha, división, método, asalto y tiempo, cuotas y probabilidad justa, retorno de 100 y estadísticas de los dos peleadores; enlaces a la vista de pelea («Full fight view», §14), a la comparación y al perfil del rival. |
 
 Se retiran de la comparación: el bloque central de récord y métodos en espejo (R1 + M3, repetía `corner.record` y `corner.finishes`), la duración media y el ROI de las cifras (viven en `fights.length` y `fights.returns`) y el título visible «A vs B» (queda como h1 para lectores de pantalla).
 
@@ -519,7 +519,7 @@ Cada corte con commit propio y revisión de censor; minos al final. CA37 y CA41 
 
 ## 14. Ampliación v0.11: Vista de pelea (2026-12-02)
 
-Origen: §11.2, «Vista de pelea» (Piero, 2026-11-27). Decisiones de Piero del 2026-12-02: página estática por pelea, las cuatro secciones, y entrada desde el diálogo y desde el historial del perfil. El diálogo de pelea (rediseñado el 2026-12-02, commit `4adbd78`: cara a cara, Betting/Striking/Grappling con barras, 640 px, hoja inferior en móvil) se queda como resumen. Estado: **pez dorado LISTO CON CAMBIOS, aplicados (§10); P1 y P2 decididas por Piero. Lista para `/minerva`.**
+Origen: §11.2, «Vista de pelea» (Piero, 2026-11-27). Decisiones de Piero del 2026-12-02: página estática por pelea, las cuatro secciones, y entrada desde el diálogo y desde el historial del perfil. El diálogo de pelea (rediseñado el 2026-12-02, commit `4adbd78`: cara a cara, Betting/Striking/Grappling con barras, 640 px, hoja inferior en móvil) se queda como resumen. Estado: **construida con `/minerva` (2026-12-02), 5 cortes; minos SIN BLOQUEANTES.**
 
 **Datos disponibles por pelea** (`data/processed/fights.parquet`, una fila por lado, 7.750 `fight_id` con exactamente 2 filas, todas desde 2010-01-02): fecha, división, resultado, método y detalle, asalto, tiempo del asalto, tiempo de pelea, cuotas de ambos, probabilidad justa, título y las 16 estadísticas por lado. **No hay:** nombre del evento ni lugar, asaltos programados (3 o 5), estadísticas por asalto, zona del golpe ni tiempo de control. No se inventan.
 
@@ -533,7 +533,7 @@ Origen: §11.2, «Vista de pelea» (Piero, 2026-11-27). Decisiones de Piero del 
 | 4 | Result | Método y detalle; barra de asaltos con el asalto y el minuto del final marcados; tiempo de pelea. **Asaltos programados** (no hay dato): 5 si es pelea por el título o si `round > 3`; si no, 3. Con `round` nulo, sin barra. |
 | 5 | Betting | Cuotas de ambos, probabilidad justa como barra partida rojo/azul, retorno sobre 100 de cada lado. Cada cuota y su retorno se muestran si existen («—» si no); sin `implied_prob_fair` no hay barra; «No odds» solo si faltan las dos cuotas (hoy 13 peleas tienen una sola). |
 | 6 | Striking | Por peleador, una dona de dónde conectó los golpes significativos: distancia (= `sig_landed − clinch − ground`), clinch y suelo; debajo conectados, intentados, precisión y knockdowns. «No data» si `stats` es nulo o son nulas `sig_landed`, `clinch` o `ground` (hoy no ocurre en el parquet: se comprueba con un fixture en los tests). |
-| 7 | Grappling | Derribos conectados/intentados y su precisión, veces derribado e intentos de sumisión, en espejo. «No data» si `stats` es nulo o son nulas `td`, `td_attempted`, `taken_down` y `sub_att` (fixture como en #6). |
+| 7 | Grappling | Derribos conectados/intentados y su precisión, veces derribado e intentos de sumisión, en espejo. «No data» si `stats` es nulo o son nulas `td`, `td_attempted`, `taken_down` y `sub_att` en los dos lados; si falta solo un lado, ese lado muestra «—» (fixture como en #6). |
 | 8 | Contexto de carrera | Por peleador, sus 2 peleas UFC anteriores y 2 posteriores a esta (menos si no existen), con resultado, rival, método y fecha; cada fila enlaza a su `/fights/<id>/`. Si no hay anteriores o posteriores, la columna lo dice con «First fight on record (since 2010)» o «Latest fight». |
 | 9 | Misma cartelera | Las otras peleas de la misma fecha («Same night», no «evento»: se deduce por fecha; mediana 12 peleas por fecha, máximo 25), primero las de título y luego por división en este orden fijo: Heavyweight, Light Heavyweight, Middleweight, Welterweight, Lightweight, Featherweight, Bantamweight, Flyweight, Women's Featherweight, Women's Bantamweight, Women's Flyweight, Women's Strawweight, Catch Weight y sin división; desempate por `id` (no hay orden de cartelera en los datos); cada una enlaza a su vista. |
 | 10 | Entradas | El diálogo añade el botón «Full fight view» → `/fights/<id>/`. En `/fighters/<slug>/`, cada fila de `corner.history` pasa a ser un enlace `<a href>` a la vista, **sin** `data-fight` ni `aria-haspopup` (si los conservara, `dialog.ts:17` abriría también el diálogo). En el perfil, los cuadros de `corner.record` y los puntos del gráfico de carrera siguen abriendo el diálogo (que ofrece «Full fight view»). En la comparación (historial, también su cara trasera «alike», cuadros y gráficos) y en grupos, todo sigue abriendo el diálogo (P2). §3.2 (`corner.history`, `fight.dialog`) se actualiza. |
@@ -548,13 +548,13 @@ Origen: §11.2, «Vista de pelea» (Piero, 2026-11-27). Decisiones de Piero del 
 
 ### 14.3 Criterios de aceptación v0.11
 
-- [ ] CA47. Dado `python -m pipeline.build`, cada pelea de cada `fighters/<slug>.json` tiene `id`; cada `id` aparece en exactamente dos fichas con fechas iguales y slugs cruzados; ninguna ficha pasa de 50 KB; el build sigue siendo determinista.
-- [ ] CA48. Dado `npm run build`, existe `/fights/<id>/` para los 7.750 ids, y `sitemap.xml` los incluye; el build termina en menos de 60 s en la máquina de Piero.
-- [ ] CA49. Dada una pelea con estadísticas y cuotas, la vista muestra las cabeceras y secciones #3–#9 con los valores del parquet (comprobado a mano contra el parquet en 2 peleas: una por título a 5 asaltos y una decisión a 3). Dada una pelea sin cuotas, Betting dice «No odds»; con una sola cuota, se ve esa y «—» en la otra, sin barra. Con un fixture sin estadísticas, Striking y Grappling dicen «No data».
-- [ ] CA50. Llegando a la misma pelea desde el perfil de cada peleador, la URL y la disposición (A a la izquierda) son las mismas.
-- [ ] CA51. Contexto: las peleas anteriores/posteriores son las del peleador en orden de fecha alrededor de esta; con su primera pelea registrada (desde 2010) o su última, la lista lo refleja sin huecos y con el texto de #8. Same night sigue el orden fijo de #9. Misma cartelera: lista todas las otras peleas de la fecha y ninguna de otra.
-- [ ] CA52. El diálogo tiene «Full fight view»; en el perfil, el historial enlaza a la vista (navegable con teclado, abre en pestaña nueva con clic medio); sin abrir también el diálogo; en el perfil, los cuadros del récord y el gráfico de carrera, y en la comparación y en grupos el historial, los cuadros y los gráficos siguen abriendo el diálogo.
-- [ ] CA53. La vista se ve bien a 1280 y 390 px (sin desbordes ni solapes; revisión de linceo) y no carga ECharts.
+- [x] CA47. Dado `python -m pipeline.build`, cada pelea de cada `fighters/<slug>.json` tiene `id`; cada `id` aparece en exactamente dos fichas con fechas iguales y slugs cruzados; ninguna ficha pasa de 50 KB; el build sigue siendo determinista.
+- [x] CA48. Dado `npm run build`, existe `/fights/<id>/` para los 7.750 ids, y `sitemap.xml` los incluye; el build termina en menos de 60 s en la máquina de Piero.
+- [x] CA49. Dada una pelea con estadísticas y cuotas, la vista muestra las cabeceras y secciones #3–#9 con los valores del parquet (comprobado a mano contra el parquet en 2 peleas: una por título a 5 asaltos y una decisión a 3). Dada una pelea sin cuotas, Betting dice «No odds»; con una sola cuota, se ve esa y «—» en la otra, sin barra. Con un fixture sin estadísticas, Striking y Grappling dicen «No data».
+- [x] CA50. Llegando a la misma pelea desde el perfil de cada peleador, la URL y la disposición (A a la izquierda) son las mismas.
+- [x] CA51. Contexto: las peleas anteriores/posteriores son las del peleador en orden de fecha alrededor de esta; con su primera pelea registrada (desde 2010) o su última, la lista lo refleja sin huecos y con el texto de #8. Same night sigue el orden fijo de #9. Misma cartelera: lista todas las otras peleas de la fecha y ninguna de otra.
+- [x] CA52. El diálogo tiene «Full fight view»; en el perfil, el historial enlaza a la vista (navegable con teclado, abre en pestaña nueva con clic medio); sin abrir también el diálogo; en el perfil, los cuadros del récord y el gráfico de carrera, y en la comparación y en grupos el historial, los cuadros y los gráficos siguen abriendo el diálogo.
+- [x] CA53. La vista se ve bien a 1280 y 390 px (sin desbordes ni solapes; revisión de linceo) y no carga ECharts.
 
 ### 14.4 Cortes
 
@@ -573,7 +573,7 @@ Cada corte con commit propio y revisión de censor; minos al final. Toda decisi�
 | Riesgo | Probabilidad | Plan |
 |---|---|---|
 | Asaltos programados mal deducidos: una estelar sin título a 5 asaltos que acabó antes del 4.º se pinta con 3 | Media (418 peleas sin título pasaron del 3.er asalto; las que acabaron antes no se distinguen) | Regla de #4 y nota «Scheduled rounds inferred» bajo la barra. |
-| El build crece de ~2.300 a ~10.000 páginas y se alarga | Baja | Leer las fichas una vez (caché en el módulo) y no leer cada ficha por página; medir en el corte 2. |
+| El build crece de ~2.300 a ~10.000 páginas y se alarga | Ocurrió (57–66 s en el corte 5) | Leer las fichas una vez (caché en el módulo). Causa principal: `inlineStylesheets: "always"` metía 68 KB de CSS en cada página (87 KB por pelea, ~900 MB desplegados). **Decisión de Piero (2026-12-02): CSS externo** (`inlineStylesheets: "never"`): 44 s, 18 KB por pelea; la exportación de imagen sigue leyendo las fuentes de la hoja externa. |
 | «Misma cartelera» mezcla dos eventos el mismo día | Baja | Se titula «Same night», no «evento». |
 | Las URL `/fights/<id>/` cambian si cambia el `fight_id` | Media: es un hash de fecha y nombres (`pipeline/data.py:91`), así que una corrección del nombre en la fuente cambia la URL | Se acepta (la pelea sigue enlazada desde los perfiles); un test fija el id de una pelea conocida para detectar cambios del algoritmo. |
 

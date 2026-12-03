@@ -96,6 +96,7 @@ def _fight_rows(fights: pd.DataFrame) -> list[dict]:
     for f in ordered.to_dict("records"):
         rows.append(
             {
+                "id": f["fight_id"],
                 "date": clean(f["date"]),
                 "opponent": f["opponent"],
                 "opponent_slug": f["opponent_slug"],

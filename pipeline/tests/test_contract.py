@@ -225,3 +225,29 @@ def test_directory_belts_follow_the_contract():
         assert entry["belts"] == fighter["belts"]
         for belt in entry["belts"]:
             assert set(belt) == {"division", "kind"} and belt["kind"] in {"champion", "interim", "former"}
+
+
+def _all_fighter_payloads():
+    return {p.stem: json.loads(p.read_text()) for p in (WEB_DATA / "fighters").glob("*.json")}
+
+
+@needs_build
+def test_fight_id_in_exactly_two_sheets_crossed():
+    seen: dict[str, list[tuple[str, dict]]] = {}
+    for slug, payload in _all_fighter_payloads().items():
+        for fight in payload["fights"]:
+            assert len(fight["id"]) == 12
+            seen.setdefault(fight["id"], []).append((slug, fight))
+    for fid, entries in seen.items():
+        assert len(entries) == 2, fid
+        (slug_a, a), (slug_b, b) = entries
+        assert a["date"] == b["date"], fid
+        assert a["opponent_slug"] == slug_b and b["opponent_slug"] == slug_a, fid
+
+
+def test_fight_id_algorithm_is_pinned():
+    from pipeline.data import fight_id
+
+    ts = pd.Timestamp("2020-01-01")
+    assert fight_id(ts, "Max Holloway", "Alexander Volkanovski") == "5c76691f0efb"
+    assert fight_id(ts, "Alexander Volkanovski", "Max Holloway") == "5c76691f0efb"

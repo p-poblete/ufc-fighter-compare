@@ -97,18 +97,18 @@ function linkHistoryRows() {
   if (linked) return;
   linked = true;
   const act = (el: HTMLElement, type: "highlight" | "downplay") => {
-    for (const l of links.get(key(el.dataset.slug!, Number(el.dataset.fight))) ?? []) {
+    for (const l of links.get(key(el.dataset.slug!, Number(el.dataset.fight ?? el.dataset.hl))) ?? []) {
       l.chart.dispatchAction({ type, seriesIndex: l.seriesIndex, dataIndex: l.dataIndex });
       if (type === "highlight") l.chart.dispatchAction({ type: "showTip", seriesIndex: l.seriesIndex, dataIndex: l.dataIndex });
       else l.chart.dispatchAction({ type: "hideTip" });
     }
   };
   document.addEventListener("pointerover", (ev) => {
-    const row = (ev.target as HTMLElement).closest<HTMLElement>("[data-fight]");
+    const row = (ev.target as HTMLElement).closest<HTMLElement>("[data-fight], [data-hl]");
     if (row && !row.contains(ev.relatedTarget as Node)) act(row, "highlight");
   });
   document.addEventListener("pointerout", (ev) => {
-    const row = (ev.target as HTMLElement).closest<HTMLElement>("[data-fight]");
+    const row = (ev.target as HTMLElement).closest<HTMLElement>("[data-fight], [data-hl]");
     if (row && !row.contains(ev.relatedTarget as Node)) act(row, "downplay");
   });
 }

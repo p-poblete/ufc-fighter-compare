@@ -6,7 +6,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "check:fight-stats": "node scripts/check-fight-stats.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.0",
