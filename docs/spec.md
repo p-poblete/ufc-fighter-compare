@@ -302,6 +302,7 @@ JSON para la web:
 | 2026-11-28 | Funcionalidad del borrador §12 (1 revisor) | NO LISTO (por las decisiones abiertas P1–P8) | 12/12: rango único del bloque con pestañas y adaptación de `drawCharts`; pestaña de la portada en la URL y tras cambiar de par; exportar solo la vista activa; rejilla del perfil (col--mid partido, función propia, sin `alignRadar`, sin peleas = radar a todo el ancho); CA35 para la barra; similares por percentil de división, mismo género y división, población del percentil y desempate por slug; «mismas filas» = mismo conjunto y orden con contador; récord profesional (no hay récord UFC en `directory.json`); `fights.length`; `?chart=` inválido y `replaceState`; Line con 0/1 puntos y formas; cadenas exactas de CA29, títulos del cliente y prefijo del PNG | — |
 | 2026-11-28 | Funcionalidad de §12 con decisiones de Piero, ronda 2 (revisor nuevo) | LISTO CON CAMBIOS | 12/12: apodo `k` nuevo en `directory.json`; `pairQuery`, `groupQuery` y `popstate` conservan `chart`/`mode`; modo por defecto Line en el perfil (CA22) y Points en portada y grupos; diálogo de pelea en grupos con tono `solo` y color del peleador; `similar` sin percentil de división = «No data» y 0 candidatos = `[]` con mensaje; controles no usados ocultos con su valor; «Other» en Methods; sin tablas laterales en grupos; Returns/Line sin media y con break-even; Compare de la tabla `/?a=<slug>`; «todas las entradas» en lugar de 2.304; propuesta de barra copiada en §12.3 antes del corte 6 | — |
 | 2026-11-29 | Funcionalidad de §13 (1 revisor) | LISTO CON CAMBIOS | 8/8: se mantiene `pipeline/requirements.txt` (+numpy) en lugar de duplicarlo; grupo `data-main` compartido y `pull --rebase` antes del push; umbral del 95 % de filas en fotos y enriquecimiento; `freshness` a 35 días por los parones del calendario; CA36 sin la caché de un clon limpio; `git add` solo de `data` y `web/public/data`; fecha UTC en «Update sources»; `meta.json` ausente o inválido | — |
+| 2026-12-02 | Funcionalidad de §14 (1 revisor) | LISTO CON CAMBIOS | 9/9: «reverso alike» del perfil (no existe) aclarado; cuadros del récord y gráfico del perfil siguen con el diálogo; filas `<a>` sin `data-fight`; condición de «No data» con fixture; cuotas de un lado; orden fijo de divisiones en Same night; sitemap con el módulo común; cabecera común con nivel de título y cierre opcionales; «primera pelea registrada (desde 2010)» | — |
 
 ## 11. Ampliación v0.8 (revisión de Piero del 2026-11-24)
 
@@ -325,7 +326,7 @@ Origen: nota del vault `Proyectos/UFC/UFC - Revision 24_11_26.md`. Se llama v0.8
 
 ### 11.2 Para otro avance (definir antes)
 
-- Vista de pelea (Piero, 2026-11-27): una página propia, no un diálogo, para ver una pelea concreta con todos sus datos en secciones con gráficos, junto a otras peleas (las de cada peleador cerca de esa fecha o del mismo evento). El diálogo actual se queda como resumen (tabla de v0.8, corte 1) con enlace a esa vista.
+- Vista de pelea (Piero, 2026-11-27): una página propia, no un diálogo, para ver una pelea concreta con todos sus datos en secciones con gráficos, junto a otras peleas (las de cada peleador cerca de esa fecha o del mismo evento). El diálogo actual se queda como resumen (tabla de v0.8, corte 1) con enlace a esa vista. → Definida en §14 (v0.11).
 - Calculadora sobre el gráfico de ROI.
 - Prime frente a momento actual.
 - Victorias y derrotas por método en toda la carrera (no hay fuente).
@@ -515,3 +516,68 @@ Cada corte con commit propio y revisión de censor; minos al final. CA37 y CA41 
 - [x] P2. Enriquecimiento mensual: ¿commit directo en `main` si todo pasa (propuesta: sí, mismo criterio que el semanal, porque así no depende de Piero) o pull request para revisarlo a mano? · Piero, 2026-11-29: **commit directo** en `main`.
 - [x] P3. ¿Martes 06:00 UTC (01:00 del martes en Perú) sigue valiendo para la semanal, sabiendo que Almanac suele actualizarse tras el evento del sábado? · Piero, 2026-11-29: **sí**, martes 06:00 UTC.
 - [x] P4. ¿Avisar también si `champions.csv` lleva más de N días sin tocarse? Propuesta: no; los títulos cambian pocas veces al año y el aviso se volvería ruido · Piero, 2026-11-29: **no**.
+
+## 14. Ampliación v0.11: Vista de pelea (2026-12-02)
+
+Origen: §11.2, «Vista de pelea» (Piero, 2026-11-27). Decisiones de Piero del 2026-12-02: página estática por pelea, las cuatro secciones, y entrada desde el diálogo y desde el historial del perfil. El diálogo de pelea (rediseñado el 2026-12-02, commit `4adbd78`: cara a cara, Betting/Striking/Grappling con barras, 640 px, hoja inferior en móvil) se queda como resumen. Estado: **pez dorado LISTO CON CAMBIOS, aplicados (§10); P1 y P2 decididas por Piero. Lista para `/minerva`.**
+
+**Datos disponibles por pelea** (`data/processed/fights.parquet`, una fila por lado, 7.750 `fight_id` con exactamente 2 filas, todas desde 2010-01-02): fecha, división, resultado, método y detalle, asalto, tiempo del asalto, tiempo de pelea, cuotas de ambos, probabilidad justa, título y las 16 estadísticas por lado. **No hay:** nombre del evento ni lugar, asaltos programados (3 o 5), estadísticas por asalto, zona del golpe ni tiempo de control. No se inventan.
+
+### 14.1 Qué entra
+
+| # | Pieza | Definición |
+|---|---|---|
+| 1 | Id de pelea en los JSON | `pipeline/export.py` añade `id` (el `fight_id` de 12 hex) a cada pelea de `fighters/<slug>.json`; `Fight` en `web/src/lib/data.ts` gana `id: string`. Los dos lados de una pelea comparten `id`. El límite de 50 KB de `validate.py` sigue (hoy el mayor, `jim-miller`, pesa 27 KB). Tests: cada `id` aparece en exactamente dos fichas, con `opponent_slug` cruzados y la misma fecha. |
+| 2 | Página `/fights/<id>/` | `web/src/pages/fights/[id].astro`, estática. `getStaticPaths` lee una vez todas las fichas de `public/data/fighters/` y agrupa por `id` (dos lados: `a` = el lado con `result` W, o el de slug menor si D/NC, para que la URL y el orden no dependan de desde dónde se llega). Unas 7.750 páginas más; build objetivo < 60 s. `<title>`: «A vs B · 12 Mar 2024 · UFC Fighter Compare»; meta description con resultado, método y división. Se añaden al `sitemap.xml.ts` (hoy solo lee `index.json`), que reutiliza el mismo módulo con caché que agrupa las fichas para `getStaticPaths` (`web/src/lib/fights-build.ts`, solo build). |
+| 3 | Cabecera | El cara a cara del diálogo (meta, nombres en sus colores con A rojo y B azul, resultado y método en el centro, chips) como `<h1>`, con enlaces a los dos perfiles y a la comparación `/?a=&b=`. Se extrae de `fightDetail` una función común que recibe el nivel del título (`h1` en la página, `h2` con `id="dlg-title"` en el diálogo) y si lleva botón de cierre (solo el diálogo). |
+| 4 | Result | Método y detalle; barra de asaltos con el asalto y el minuto del final marcados; tiempo de pelea. **Asaltos programados** (no hay dato): 5 si es pelea por el título o si `round > 3`; si no, 3. Con `round` nulo, sin barra. |
+| 5 | Betting | Cuotas de ambos, probabilidad justa como barra partida rojo/azul, retorno sobre 100 de cada lado. Cada cuota y su retorno se muestran si existen («—» si no); sin `implied_prob_fair` no hay barra; «No odds» solo si faltan las dos cuotas (hoy 13 peleas tienen una sola). |
+| 6 | Striking | Por peleador, una dona de dónde conectó los golpes significativos: distancia (= `sig_landed − clinch − ground`), clinch y suelo; debajo conectados, intentados, precisión y knockdowns. «No data» si `stats` es nulo o son nulas `sig_landed`, `clinch` o `ground` (hoy no ocurre en el parquet: se comprueba con un fixture en los tests). |
+| 7 | Grappling | Derribos conectados/intentados y su precisión, veces derribado e intentos de sumisión, en espejo. «No data» si `stats` es nulo o son nulas `td`, `td_attempted`, `taken_down` y `sub_att` (fixture como en #6). |
+| 8 | Contexto de carrera | Por peleador, sus 2 peleas UFC anteriores y 2 posteriores a esta (menos si no existen), con resultado, rival, método y fecha; cada fila enlaza a su `/fights/<id>/`. Si no hay anteriores o posteriores, la columna lo dice con «First fight on record (since 2010)» o «Latest fight». |
+| 9 | Misma cartelera | Las otras peleas de la misma fecha («Same night», no «evento»: se deduce por fecha; mediana 12 peleas por fecha, máximo 25), primero las de título y luego por división en este orden fijo: Heavyweight, Light Heavyweight, Middleweight, Welterweight, Lightweight, Featherweight, Bantamweight, Flyweight, Women's Featherweight, Women's Bantamweight, Women's Flyweight, Women's Strawweight, Catch Weight y sin división; desempate por `id` (no hay orden de cartelera en los datos); cada una enlaza a su vista. |
+| 10 | Entradas | El diálogo añade el botón «Full fight view» → `/fights/<id>/`. En `/fighters/<slug>/`, cada fila de `corner.history` pasa a ser un enlace `<a href>` a la vista, **sin** `data-fight` ni `aria-haspopup` (si los conservara, `dialog.ts:17` abriría también el diálogo). En el perfil, los cuadros de `corner.record` y los puntos del gráfico de carrera siguen abriendo el diálogo (que ofrece «Full fight view»). En la comparación (historial, también su cara trasera «alike», cuadros y gráficos) y en grupos, todo sigue abriendo el diálogo (P2). §3.2 (`corner.history`, `fight.dialog`) se actualiza. |
+| 11 | Gráficos sin ECharts | Dona y barras con SVG o CSS generados en el build: la página no carga ECharts ni JS de gráficos. |
+
+### 14.2 Fuera de alcance
+
+- Estadísticas por asalto, mapa de golpes, tiempo de control, nombre o lugar del evento (no hay fuente; §11.2).
+- Exportar imagen desde la vista de pelea.
+- Peleas anteriores a 2010 o fuera de la UFC.
+- Comparar los perfiles «tal como estaban» en la fecha de la pelea.
+
+### 14.3 Criterios de aceptación v0.11
+
+- [ ] CA47. Dado `python -m pipeline.build`, cada pelea de cada `fighters/<slug>.json` tiene `id`; cada `id` aparece en exactamente dos fichas con fechas iguales y slugs cruzados; ninguna ficha pasa de 50 KB; el build sigue siendo determinista.
+- [ ] CA48. Dado `npm run build`, existe `/fights/<id>/` para los 7.750 ids, y `sitemap.xml` los incluye; el build termina en menos de 60 s en la máquina de Piero.
+- [ ] CA49. Dada una pelea con estadísticas y cuotas, la vista muestra las cabeceras y secciones #3–#9 con los valores del parquet (comprobado a mano contra el parquet en 2 peleas: una por título a 5 asaltos y una decisión a 3). Dada una pelea sin cuotas, Betting dice «No odds»; con una sola cuota, se ve esa y «—» en la otra, sin barra. Con un fixture sin estadísticas, Striking y Grappling dicen «No data».
+- [ ] CA50. Llegando a la misma pelea desde el perfil de cada peleador, la URL y la disposición (A a la izquierda) son las mismas.
+- [ ] CA51. Contexto: las peleas anteriores/posteriores son las del peleador en orden de fecha alrededor de esta; con su primera pelea registrada (desde 2010) o su última, la lista lo refleja sin huecos y con el texto de #8. Same night sigue el orden fijo de #9. Misma cartelera: lista todas las otras peleas de la fecha y ninguna de otra.
+- [ ] CA52. El diálogo tiene «Full fight view»; en el perfil, el historial enlaza a la vista (navegable con teclado, abre en pestaña nueva con clic medio); sin abrir también el diálogo; en el perfil, los cuadros del récord y el gráfico de carrera, y en la comparación y en grupos el historial, los cuadros y los gráficos siguen abriendo el diálogo.
+- [ ] CA53. La vista se ve bien a 1280 y 390 px (sin desbordes ni solapes; revisión de linceo) y no carga ECharts.
+
+### 14.4 Cortes
+
+| Corte | Qué se puede enseñar | Criterios | Depende de |
+|---|---|---|---|
+| 1. Id en los datos | `id` en las fichas, tests del pipeline. | CA47 | — |
+| 2. Página y cabecera | `/fights/<id>/` con cabecera, Result y Betting; sitemap. | CA48, CA50, parte de CA49 | corte 1, P1 |
+| 3. Striking y Grappling | Donas y espejo. | CA49 | corte 2 |
+| 4. Contexto y cartelera | Listas enlazadas. | CA51 | corte 2 |
+| 5. Entradas | Botón del diálogo y enlaces del historial del perfil. | CA52, CA53 | cortes 2–4 |
+
+Cada corte con commit propio y revisión de censor; minos al final. Toda decisión visual (disposición, colores de la dona, tamaños) se enseña a Piero antes de aplicarla.
+
+### 14.5 Riesgos
+
+| Riesgo | Probabilidad | Plan |
+|---|---|---|
+| Asaltos programados mal deducidos: una estelar sin título a 5 asaltos que acabó antes del 4.º se pinta con 3 | Media (418 peleas sin título pasaron del 3.er asalto; las que acabaron antes no se distinguen) | Regla de #4 y nota «Scheduled rounds inferred» bajo la barra. |
+| El build crece de ~2.300 a ~10.000 páginas y se alarga | Baja | Leer las fichas una vez (caché en el módulo) y no leer cada ficha por página; medir en el corte 2. |
+| «Misma cartelera» mezcla dos eventos el mismo día | Baja | Se titula «Same night», no «evento». |
+| Las URL `/fights/<id>/` cambian si cambia el `fight_id` | Media: es un hash de fecha y nombres (`pipeline/data.py:91`), así que una corrección del nombre en la fuente cambia la URL | Se acepta (la pelea sigue enlazada desde los perfiles); un test fija el id de una pelea conocida para detectar cambios del algoritmo. |
+
+### 14.6 Preguntas abiertas
+
+- [x] P1. Disposición de la página (Piero, 2026-12-02: **sí**, se enseña boceto en el corte 2): propuesta, cabecera a todo el ancho; debajo dos columnas en escritorio (izquierda Result y Betting; derecha Striking y Grappling), luego Contexto de carrera en dos columnas espejo (A | B) y Same night a todo el ancho; en móvil, una columna en ese orden. Se enseña con boceto en el corte 2 · Piero.
+- [x] P2. ¿El historial de la comparación (`/`) también enlaza a la vista, o sigue con el diálogo? · Piero, 2026-12-02: **diálogo** (se sigue comparando; «Full fight view» lleva a la vista).
