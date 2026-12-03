@@ -79,9 +79,9 @@ function toDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-/** corner.identity: keep only the face that is visible on the page and drop the 3D flip, so the capture is flat. */
+/** Blocks that turn over (corner.identity, corner.history): keep only the face that is visible on the page and drop the 3D flip, so the capture is flat. */
 function flatten(clone: HTMLElement): void {
-  const blocks = clone.matches('[data-module="corner.identity"]') ? [clone] : [...clone.querySelectorAll<HTMLElement>('[data-module="corner.identity"]')];
+  const blocks = [...clone.querySelectorAll<HTMLElement>(".flip")].map((f) => f.parentElement!).filter(Boolean);
   for (const b of blocks) {
     const back = b.classList.contains("is-flipped");
     b.classList.remove("is-flipped");
@@ -90,6 +90,7 @@ function flatten(clone: HTMLElement): void {
     keep?.removeAttribute("inert");
     keep?.style.setProperty("backface-visibility", "visible");
     keep?.style.setProperty("-webkit-backface-visibility", "visible");
+    keep?.style.setProperty("transform", "none"); // the back face is turned 180deg in CSS: it would print mirrored
     for (const e of b.querySelectorAll<HTMLElement>(".flip, .flip__in")) {
       e.style.setProperty("perspective", "none");
       e.style.setProperty("transform", "none");

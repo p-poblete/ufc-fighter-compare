@@ -295,22 +295,53 @@ export function alike(f: Fighter): string {
   });
 }
 
-/** corner.history: every UFC fight, open, in a scrolling list that fills the rest of the column. */
-export function history(f: Fighter, tone: Tone = "solo"): string {
+/** corner.history: every UFC fight, open, in a scrolling list that fills the rest of the column.
+ *  In a comparison it turns over like corner.identity: the reverse lists this fighter's fights against the styles closest
+ *  to the other corner's (Piero, 2026-12-02). */
+export function history(f: Fighter, tone: Tone = "solo", other: Fighter | null = null): string {
   if (!f.fights.length) return "";
-  const row = (x: Fight, i: number) => `<li><button type="button" class="fight" data-fight="${i}" data-slug="${f.slug}" data-tone="${tone}" aria-haspopup="dialog">
+  const row = (x: Fight, i: number, line: string) => `<li><button type="button" class="fight" data-fight="${i}" data-slug="${f.slug}" data-tone="${tone}" aria-haspopup="dialog">
       <span class="res relief r-${x.result}" aria-label="${RESULT[x.result]}">${x.result}</span>
-      <span class="fight__main"><b>${esc(x.opponent)}</b><span>${esc(x.method_detail)}${x.round && x.method !== "DEC" ? ` · R${x.round} ${clock(x.round_time_s)}` : ""}</span></span>
+      <span class="fight__main"><b>${esc(x.opponent)}</b><span>${line}</span></span>
       <time class="fight__date" datetime="${x.date}">${x.date.slice(0, 4)}</time>
     </button></li>`;
-  return mod("corner.history", "", `<p class="hist__head">${f.fights.length} UFC fights since 2010</p><ol class="fights" tabindex="0" aria-label="Fight history">${f.fights.map(row).join("")}</ol>`, {
-    cls: "hist",
-    label: "Fight history",
-  });
+  const how = (x: Fight) => `${esc(x.method_detail)}${x.round && x.method !== "DEC" ? ` · R${x.round} ${clock(x.round_time_s)}` : ""}`;
+  const head = `<p class="hist__head">${f.fights.length} UFC fights since 2010</p>`;
+  const list = `<ol class="fights" tabindex="0" aria-label="Fight history">${f.fights.map((x, i) => row(x, i, how(x))).join("")}</ol>`;
+  if (!other) return mod("corner.history", "", head + list, { cls: "hist", label: "Fight history" });
+  const near = alikeFights(f, other);
+  const backHead = `<p class="hist__head" title="Style similarity: distance between the eight radar percentiles (each in its own division); 100% is the same style">Against styles like ${esc(other.name)}</p>`;
+  const backBody = near === null
+    ? noData(`no division percentile for ${other.name}`)
+    : !near.length
+      ? `<p class="nodata">No opponents with style data</p>`
+      : `<ol class="fights" tabindex="0" aria-label="${esc(`Fights against styles like ${other.name}`)}">${near.map(({ i, sim }) => row(f.fights[i], i, `${sim}% similar · ${how(f.fights[i])}`)).join("")}</ol>`;
+  const front = `<div class="face face--front" data-face="front">${head}${list}</div>`;
+  const back = `<div class="face face--back" data-face="back" inert>${backHead}${backBody}</div>`;
+  const flip = `<button type="button" class="flip-btn" data-flip aria-pressed="false" aria-label="${esc(`Fights against styles like ${other.name} (flip)`)}">${svgIcon(FLIP)}</button>`;
+  return mod("corner.history", "", `<div class="flip"><div class="flip__in">${front}${back}</div></div>${flip}`, { cls: "hist hist--flip", label: "Fight history" });
+}
+
+const ALIKE_FIGHTS = 5;
+/** The fights of f whose opponent's style is closest to other's: euclidean distance over the 8 division percentiles
+ *  (rounded, as opp_style travels), as a similarity from 100% (same) to 0% (opposite on every axis). Nearest first, then
+ *  newest. Null when other has no division percentile. */
+export function alikeFights(f: Fighter, other: Fighter): { i: number; sim: number }[] | null {
+  const pct = other.percentiles?.division;
+  if (!pct || METRICS.some(([m]) => pct[m] == null)) return null;
+  const me = METRICS.map(([m]) => Math.round(pct[m]));
+  const max = 100 * Math.sqrt(me.length);
+  return f.fights
+    .map((x, i) => ({ x, i }))
+    .filter(({ x }) => x.opp_style?.length === me.length)
+    .map(({ x, i }) => ({ i, d: Math.hypot(...me.map((v, k) => v - x.opp_style![k])) }))
+    .sort((p, q) => p.d - q.d || p.i - q.i)
+    .slice(0, ALIKE_FIGHTS)
+    .map(({ i, d }) => ({ i, sim: Math.round(100 * (1 - d / max)) }));
 }
 
 export function ownColumn(f: Fighter | null, tone: Tone, warning: string | null = null, other: Fighter | null = null): string {
-  return identity(f, tone, warning, !other) + (f ? record(f, tone) + finishes(f, tone) + history(f, tone) : "");
+  return identity(f, tone, warning, !other) + (f ? record(f, tone) + finishes(f, tone) + history(f, tone, other) : "");
 }
 
 // ---------- duel.* (both fighters, centre) ----------

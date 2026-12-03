@@ -150,6 +150,21 @@ def similar_fighters(fighters: pd.DataFrame, division_pct: pd.DataFrame) -> dict
     return out
 
 
+def style_vectors(fighters: pd.DataFrame, division_pct: pd.DataFrame) -> dict[str, list[int]]:
+    """{slug: the 8 division percentiles, rounded, in CAREER_METRICS order} for fighters with all eight.
+
+    Travels with every fight as `opp_style`, so a comparison can rank one fighter's opponents by how close
+    their style is to the other fighter's (the history's reverse) without loading any other file.
+    """
+    rows = fighters.loc[fighters.index.intersection(division_pct.index)]
+    vecs = division_pct.loc[rows.index, CAREER_METRICS].astype(float)
+    out: dict[str, list[int]] = {}
+    for slug, vec in zip(rows["fighter_slug"], vecs.to_numpy()):
+        if not any(math.isnan(v) for v in vec):
+            out[slug] = [round(float(v)) for v in vec]
+    return out
+
+
 def build_payloads(
     fights: pd.DataFrame,
     fighters: pd.DataFrame,
@@ -213,6 +228,10 @@ def build_payloads(
         }
     for slug, similar in similar_fighters(fighters, division_pct).items():
         payloads[slug]["similar"] = similar
+    styles = style_vectors(fighters, division_pct)
+    for payload in payloads.values():
+        for fight in payload["fights"]:
+            fight["opp_style"] = styles.get(fight["opponent_slug"])
     index.sort(key=lambda r: r["slug"])
     meta = {
         "data_through": clean(fights["date"].max()),

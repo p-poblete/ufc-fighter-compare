@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from pipeline.data import CAREER_METRICS
-from pipeline.export import similar_fighters
+from pipeline.export import similar_fighters, style_vectors
 from pipeline.paths import WEB_DATA
 
 
@@ -69,6 +69,16 @@ def test_outside_population_or_without_division_percentile_has_no_entry():
     res = similar_fighters(fighters, pct.drop(index=fighters.index[2]))
     assert "out" not in res
     assert _slugs(res, "a") == ["b"]
+
+
+def test_style_vectors_round_in_metric_order_and_skip_incomplete():
+    fighters, pct = _frame(
+        [("a", "M", "Lightweight", 3, 50), ("b", "M", "Lightweight", 3, 52), ("out", "M", "Lightweight", 1, 51)]
+    )
+    pct.loc[fighters.index[0], CAREER_METRICS[0]] = 12.6
+    pct.loc[fighters.index[1], CAREER_METRICS[-1]] = float("nan")
+    res = style_vectors(fighters, pct.drop(index=fighters.index[2]))
+    assert res == {"a": [13] + [50] * 7}
 
 
 BUILT = (WEB_DATA / "index.json").exists()

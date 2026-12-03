@@ -1,4 +1,4 @@
-// corner.identity flip (spec 11.1 #8): a button turns the block over; only the visible face is interactive.
+// Block flip (corner.identity, spec 11.1 #8; corner.history in a comparison): a button turns the block over; only the visible face is interactive.
 const OPEN = "is-flipped";
 
 function set(block: HTMLElement, flipped: boolean, focus = false): void {
@@ -17,12 +17,12 @@ export function initFlip(): void {
   ready = true;
   document.addEventListener("click", (ev) => {
     const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-flip]");
-    const block = btn?.closest<HTMLElement>('[data-module="corner.identity"]');
+    const block = btn?.closest<HTMLElement>("[data-module]");
     if (btn && block) set(block, !block.classList.contains(OPEN), true);
   });
   document.addEventListener("keydown", (ev) => {
     if (ev.key !== "Escape") return;
-    const block = (ev.target as HTMLElement).closest<HTMLElement>(`[data-module="corner.identity"].${OPEN}`);
+    const block = (ev.target as HTMLElement).closest<HTMLElement>(`[data-module].${OPEN}`);
     if (!block) return;
     ev.preventDefault();
     set(block, false, true);

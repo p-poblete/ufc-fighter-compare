@@ -889,6 +889,23 @@ body[data-glow="none"]::before { background: none; }
 .sel { height: 30px; padding: 0 28px 0 10px; border: 0; border-radius: 9px; background: rgb(255 255 255 / 0.07); color: var(--text); font: 600 12px var(--ui); cursor: pointer; }
 .sel option { background: #1a1c21; color: var(--text); }
 
+/* corner.history flip (comparison, Piero 2026-12-02): the card itself turns, so the glass moves onto the two faces.
+   Same corner frost as the other blocks, without the blur (a 3D face cannot carry it reliably). */
+.hist--flip { position: relative; padding: 0; background: none !important; box-shadow: none !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.hist--flip .face { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1); }
+.col--a .hist--flip .face { background: linear-gradient(to right, rgb(229 72 77 / 0.12), rgb(255 255 255 / 0.02) 70%), rgb(14 15 18 / 0.35); }
+.col--b .hist--flip .face { background: linear-gradient(to left, rgb(62 140 240 / 0.12), rgb(255 255 255 / 0.02) 70%), rgb(14 15 18 / 0.35); }
+.col--a .hist--flip:hover .face { background: linear-gradient(to right, rgb(229 72 77 / 0.16), rgb(255 255 255 / 0.04) 70%), rgb(14 15 18 / 0.35); }
+.col--b .hist--flip:hover .face { background: linear-gradient(to left, rgb(62 140 240 / 0.16), rgb(255 255 255 / 0.04) 70%), rgb(14 15 18 / 0.35); }
+@media (max-width: 760px) {
+  .col--b .hist--flip .face { background: linear-gradient(to right, rgb(62 140 240 / 0.12), rgb(255 255 255 / 0.02) 70%), rgb(14 15 18 / 0.35); }
+  .col--b .hist--flip:hover .face { background: linear-gradient(to right, rgb(62 140 240 / 0.16), rgb(255 255 255 / 0.04) 70%), rgb(14 15 18 / 0.35); }
+}
+.hist--flip .hist__head { padding-right: 36px; min-height: 26px; display: flex; align-items: center; } /* clear of the flip button, level with it */
+.hist--flip .flip-btn { top: 14px; right: 16px; }
+/* Reverse: similarity and method wrap onto a second line instead of being cut (Piero, 2026-12-02). */
+.hist--flip .face--back .fight__main span { white-space: normal; overflow: visible; }
+
 /* Reduced motion: fade between faces instead of turning */
 @media (prefers-reduced-motion: reduce) {
   .flip__in, .is-flipped .flip__in { transform: none; transition: none !important; }
@@ -1049,6 +1066,10 @@ body[data-glow="none"]::before { background: none; }
 .xstage { position: fixed; left: -10000px; top: 0; width: 1200px; box-sizing: border-box; padding: 32px; display: flex !important; flex-direction: column; align-items: stretch !important; gap: var(--gap); background: var(--ground); color: var(--text); pointer-events: none; }
 .xstage .panel { height: auto !important; max-height: none !important; }
 .xstage .fights, .xstage .hist { max-height: none !important; overflow: visible !important; }
+/* The turning history has its faces stacked out of flow: in the capture the one kept takes its natural height. */
+.xstage .hist--flip .flip, .xstage .hist--flip .flip__in, .xstage .hist--flip .face { position: relative; inset: auto; }
+.xstage .hist { flex: none; }
+.xstage .hist .fights { contain: none; flex: none; } /* the first-view rule sizes the list to 0 and lets it scroll: not in an image */
 .xstage .panel { align-self: stretch !important; margin-inline: 0 !important; order: 0 !important; grid-area: auto !important; }
 /* The square identity keeps its page size and is centred instead of spanning 1200 px (it would be 1200 px tall). */
 .xstage .id--square { width: 440px; max-width: 100%; align-self: center !important; }

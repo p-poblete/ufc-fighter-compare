@@ -1,6 +1,6 @@
 # Contexto de sesión — ufc-fighter-compare
 
-Actualizado: 2026-11-29
+Actualizado: 2026-12-02
 
 ## Estado
 - Repo público https://github.com/p-poblete/ufc-fighter-compare. Spec v0.2 aprobada en `docs/spec.md`.
@@ -102,3 +102,8 @@ Actualizado: 2026-11-29
 ### Siguiente paso (v0.10)
 1. Confirmar push a Piero; después lanzar los workflows a mano y marcar CA37, CA38, CA41 y P1 en spec §13.3.
 2. Arreglos de seguridad anotados por cerbero (https en photos.py; escapar label en charts.ts).
+
+## Historial que gira (2026-12-02)
+- En la comparación, `corner.history` gira como `corner.identity`; la cara trasera lista las 5 peleas del peleador contra los rivales de estilo más cercano al otro (distancia euclídea sobre los 8 percentiles de división, `alikeFights` en render.ts) con «NN% similar». Decisiones de Piero: ranking por estilo (no la lista `similar` de 5: dejaba vacío el 57 % de los pares), 5 peleas con %, línea secundaria en dos filas, material igual que el perfil (sin desenfoque en las caras).
+- Datos: cada pelea lleva `opp_style` (pipeline/export.py `style_vectors`). flip.ts y export.ts son genéricos para cualquier bloque con `.flip`. Arreglado de paso: la exportación sacaba el historial a 96 px y la cara trasera en espejo.
+- Verificaciones: 119 tests, ruff y tsc OK; comprobado en navegador (giro, Escape, exportación).

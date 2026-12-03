@@ -149,6 +149,8 @@ export interface Fight {
   implied_prob_fair: number | null;
   title: boolean;
   stats: FightStats | null;
+  /** The opponent's 8 division percentiles, rounded, in METRICS order (pipeline/export.py style_vectors); null without them. */
+  opp_style?: number[] | null;
 }
 
 export interface Meta {
