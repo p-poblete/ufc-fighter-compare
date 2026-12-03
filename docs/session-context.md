@@ -107,3 +107,15 @@ Actualizado: 2026-12-02
 - En la comparación, `corner.history` gira como `corner.identity`; la cara trasera lista las 5 peleas del peleador contra los rivales de estilo más cercano al otro (distancia euclídea sobre los 8 percentiles de división, `alikeFights` en render.ts) con «NN% similar». Decisiones de Piero: ranking por estilo (no la lista `similar` de 5: dejaba vacío el 57 % de los pares), 5 peleas con %, línea secundaria en dos filas, material igual que el perfil (sin desenfoque en las caras).
 - Datos: cada pelea lleva `opp_style` (pipeline/export.py `style_vectors`). flip.ts y export.ts son genéricos para cualquier bloque con `.flip`. Arreglado de paso: la exportación sacaba el historial a 96 px y la cara trasera en espejo.
 - Verificaciones: 119 tests, ruff y tsc OK; comprobado en navegador (giro, Escape, exportación).
+
+## Diálogo de pelea (2026-12-02, commit 4adbd78)
+- Rediseño: cara a cara, grupos Betting/Striking/Grappling con barras, 640 px, hoja inferior y etiquetas cortas en móvil.
+
+## v0.11 Vista de pelea (2026-12-02, commit 3e31c72)
+- Cortes 1–5 aprobados; minos sin bloqueantes. Decisiones de Piero: página estática, 4 secciones, entradas desde el diálogo y el historial del perfil, la comparación sigue con el diálogo, donas en tonos de esquina, CSS externo.
+- Contenido: `/fights/<id>/` (7.750 páginas) con cabecera cara a cara, Result, Betting, Striking, Grappling, Career context y Same night; sin ECharts; en el sitemap. Build 44 s, 18 KB por pelea.
+- Verificaciones: pytest 121, tsc, `npm run check:fight-stats`, build 10.058 páginas en 44 s.
+
+### Siguiente paso (v0.11)
+1. Push cuando Piero lo confirme; después revisar la vista a ojo en el despliegue.
+2. Menores abiertos: columnas Result/Betting vs Striking/Grappling desiguales en escritorio; segmento «suelo» tenue en la dona.
