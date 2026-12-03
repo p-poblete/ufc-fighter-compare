@@ -547,47 +547,91 @@ export function fightCharts(a: Fighter | null, b: Fighter | null): string {
 }
 
 // ---------- fight.dialog ----------
-/** Content of the fight dialog: one fight seen from both sides (`opp` is the opponent's record of it, if found). */
+/** Content of the fight dialog: one fight seen from both sides (`opp` is the opponent's record of it, if found).
+ *  Face-off header, then Betting / Striking / Grappling groups; each row mirrors both values around the label
+ *  with a thin bar per side, and the better value of the row in bold. */
+/** Phone labels for the fight dialog's stat rows (the long ones break into two lines at 390 px). */
+const SHORT: Record<string, string> = {
+  "Fair win chance": "Fair chance",
+  "Return on 100": "Return",
+  "Knockdowns against": "KD against",
+  "Sig. strikes landed": "Sig. landed",
+  "Sig. strikes attempted": "Sig. att.",
+  "Sig. strikes absorbed": "Sig. absorbed",
+  "Total strikes landed": "Total landed",
+  "Total strikes attempted": "Total att.",
+  "Total strikes absorbed": "Total absorbed",
+  "Clinch strikes landed": "Clinch landed",
+  "Clinch strikes absorbed": "Clinch absorbed",
+  "Ground strikes landed": "Ground landed",
+  "Ground strikes absorbed": "Ground absorbed",
+  "Takedowns landed": "TD landed",
+  "Takedowns attempted": "TD att.",
+  "Times taken down": "Taken down",
+  "Submission attempts": "Sub. att.",
+};
 export function fightDetail(f: Fighter, x: Fight, opp: Fight | null): string {
   const ret = x.odds ? (x.result === "W" ? 100 * (x.odds - 1) : x.result === "L" ? -100 : 0) : null;
   const oppRet = x.opp_odds ? (x.result === "L" ? 100 * (x.opp_odds - 1) : x.result === "W" ? -100 : 0) : null;
-  const num = (v: number | null | undefined) => (v == null ? DASH : String(v));
   const pct = (v: number | null) => (v == null ? DASH : `${Math.round(v * 100)}%`);
   const money = (v: number | null) => (v == null ? DASH : `${v > 0 ? "+" : ""}${Math.round(v)}`);
   const s = x.stats, o = opp?.stats ?? null;
-  const row = (label: string, mine: string, theirs: string) => `<tr><td class="num">${mine}</td><th scope="row">${label}</th><td class="num">${theirs}</td></tr>`;
-  const stat = (label: string, key: keyof FightStats) => row(label, num(s?.[key]), num(o?.[key]));
-  const head = [
-    `${dateLong(x.date)}`,
-    x.weight_class ? esc(x.weight_class) : DASH,
-    x.title ? "Title bout" : "Non-title bout",
-  ].join(" · ");
-  const ended = [x.method_detail ? esc(x.method_detail) : esc(x.method), x.round ? `Round ${x.round}` : null, x.round_time_s != null ? clock(x.round_time_s) : null].filter(Boolean);
-  const table = `<div class="dstats-wrap"><table class="dstats"><thead><tr><th scope="col" class="num">${esc(lastName(f.name))}</th><td></td><th scope="col" class="num">${esc(lastName(x.opponent))}</th></tr></thead><tbody>
-      ${row("Odds (decimal)", x.odds ? x.odds.toFixed(2) : DASH, x.opp_odds ? x.opp_odds.toFixed(2) : DASH)}
-      ${row("Fair win chance", pct(x.implied_prob_fair), pct(x.implied_prob_fair == null ? null : 1 - x.implied_prob_fair))}
-      ${row("Return on 100", money(ret), money(oppRet))}
-      ${stat("Knockdowns", "kd")}
-      ${stat("Knockdowns against", "kd_against")}
-      ${stat("Significant strikes landed", "sig_landed")}
-      ${stat("Significant strikes attempted", "sig_attempted")}
-      ${stat("Significant strikes absorbed", "sig_absorbed")}
-      ${stat("Total strikes landed", "str_landed")}
-      ${stat("Total strikes attempted", "str_attempted")}
-      ${stat("Total strikes absorbed", "str_absorbed")}
-      ${stat("Takedowns landed", "td")}
-      ${stat("Takedowns attempted", "td_attempted")}
-      ${stat("Times taken down", "taken_down")}
-      ${stat("Submission attempts", "sub_att")}
-      ${stat("Clinch strikes landed", "clinch")}
-      ${stat("Clinch strikes absorbed", "clinch_taken")}
-      ${stat("Ground strikes landed", "ground")}
-      ${stat("Ground strikes absorbed", "ground_taken")}
-    </tbody></table></div>`;
+  const fair = x.implied_prob_fair;
+  /** better: which value wins the row ("hi", "lo" or none); bar: draw the share bars. */
+  const row = (label: string, a: number | null | undefined, b: number | null | undefined, show: (v: number | null) => string, better: "hi" | "lo" | null, bar = true) => {
+    const short = SHORT[label];
+    const has = a != null && b != null;
+    const total = has ? Math.abs(a) + Math.abs(b) : 0;
+    const w = (v: number | null | undefined) => (has && total > 0 && bar ? `${Math.round((Math.abs(v!) / total) * 100)}%` : "0%");
+    const win = has && better && a !== b ? ((better === "hi") === a > b ? "a" : "b") : null;
+    return `<tr${win ? ` data-win="${win}"` : ""}><td class="dv dv--a">${show(a ?? null)}</td><td class="dbar dbar--a">${bar ? `<i style="width:${w(a)}"></i>` : ""}</td><th scope="row">${short ? `<span class="dl">${label}</span><span class="ds">${short}</span>` : label}</th><td class="dbar dbar--b">${bar ? `<i style="width:${w(b)}"></i>` : ""}</td><td class="dv dv--b">${show(b ?? null)}</td></tr>`;
+  };
+  const n = (v: number | null) => (v == null ? DASH : String(v));
+  const stat = (label: string, key: keyof FightStats, better: "hi" | "lo") => row(label, s?.[key], o?.[key], n, better);
+  const group = (name: string, rows: string[]) => `<tbody><tr class="dgroup"><th colspan="5" scope="rowgroup">${name}</th></tr>${rows.join("")}</tbody>`;
+  const table = `<div class="dstats-wrap"><table class="dstats">
+      <colgroup><col class="c-v"><col><col class="c-l"><col><col class="c-v"></colgroup>
+      ${group("Betting", [
+        row("Odds", x.odds, x.opp_odds, (v) => (v ? v.toFixed(2) : DASH), "lo", false),
+        row("Fair win chance", fair, fair == null ? null : 1 - fair, pct, "hi"),
+        row("Return on 100", ret, oppRet, money, "hi", false),
+      ])}
+      ${group("Striking", [
+        stat("Knockdowns", "kd", "hi"),
+        stat("Knockdowns against", "kd_against", "lo"),
+        stat("Sig. strikes landed", "sig_landed", "hi"),
+        stat("Sig. strikes attempted", "sig_attempted", "hi"),
+        stat("Sig. strikes absorbed", "sig_absorbed", "lo"),
+        stat("Total strikes landed", "str_landed", "hi"),
+        stat("Total strikes attempted", "str_attempted", "hi"),
+        stat("Total strikes absorbed", "str_absorbed", "lo"),
+        stat("Clinch strikes landed", "clinch", "hi"),
+        stat("Clinch strikes absorbed", "clinch_taken", "lo"),
+        stat("Ground strikes landed", "ground", "hi"),
+        stat("Ground strikes absorbed", "ground_taken", "lo"),
+      ])}
+      ${group("Grappling", [
+        stat("Takedowns landed", "td", "hi"),
+        stat("Takedowns attempted", "td_attempted", "hi"),
+        stat("Times taken down", "taken_down", "lo"),
+        stat("Submission attempts", "sub_att", "hi"),
+      ])}
+    </table></div>`;
+  const meta = [dateLong(x.date), x.weight_class ? esc(x.weight_class) : null, x.title ? "Title bout" : "Non-title bout"].filter(Boolean).join(" · ");
+  const chips = [
+    x.method_detail ? esc(x.method_detail) : esc(x.method),
+    x.round ? `Round ${x.round}${x.round_time_s != null ? ` · ${clock(x.round_time_s)}` : ""}` : null,
+    x.fight_time_s != null ? `${clock(x.fight_time_s)} fight time` : null,
+  ].filter(Boolean).map((c) => `<li>${c}</li>`).join("");
+  const name = (full: string, side: "a" | "b") => {
+    const last = lastName(full);
+    const first = full.slice(0, full.length - last.length).trim();
+    return `<span class="dface__n dface__n--${side}">${first ? `<small>${esc(first)}</small>` : ""}<b>${esc(last)}</b></span>`;
+  };
   return `<header class="dlg__head">
-      <span class="res res--lg r-${x.result}">${x.result}</span>
-      <div><h2 id="dlg-title">${esc(lastName(f.name))} vs ${esc(x.opponent)}</h2><p class="muted">${RESULT[x.result]} · ${head}</p><p class="muted">${ended.join(" · ")}${x.fight_time_s != null ? ` · fight time ${clock(x.fight_time_s)}` : ""}</p></div>
-      <button type="button" class="dlg__close" data-close aria-label="Close">×</button>
+      <div class="dlg__top"><p class="dlg__meta">${meta}</p><button type="button" class="dlg__close" data-close aria-label="Close">×</button></div>
+      <h2 id="dlg-title" class="dface">${name(f.name, "a")}<span class="dface__res"><span class="res res--lg r-${x.result}" title="${RESULT[x.result]} for ${esc(f.name)}">${x.result}</span><small>${esc(x.method)}</small><span class="sr">${RESULT[x.result]} for ${esc(f.name)} vs</span></span>${name(x.opponent, "b")}</h2>
+      ${chips ? `<ul class="dlg__chips">${chips}</ul>` : ""}
     </header>
     ${table}
     <p class="dlg__actions"><a class="cta" href="/?a=${f.slug}&amp;b=${x.opponent_slug}">Compare with ${esc(x.opponent)}</a><a class="ghost" href="/fighters/${x.opponent_slug}/">${esc(x.opponent)}'s profile</a></p>`;
