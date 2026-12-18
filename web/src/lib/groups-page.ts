@@ -1,11 +1,12 @@
 // Client script of /groups/: list in the URL (?f=), picker, legend, radar and table (docs/spec.md §11.1 #3).
 import { loadFighter, loadIndex, type Fighter, type IndexEntry } from "./data";
-import { drawCharts, drawGroupRadar, syncBlockFromUrl } from "./charts";
+import { disposeCharts, drawCharts, drawGroupRadar, syncBlockFromUrl } from "./charts";
 import { setupFightDialog } from "./dialog";
 import { esc, DASH } from "./format";
 import { GROUP_COLORS, MAX_GROUP, MIN_GROUP, NOTE_FULL, NOTE_FEW, bestPerRow, groupPcts, groupPopulation, groupQuery, parseGroup } from "./groups";
+import { fitBadges } from "./fit";
 import { setupPicker } from "./picker";
-import { METRICS, RAW, recordText } from "./render";
+import { METRICS, RAW, badges, championMark, portrait, recordText } from "./render";
 import { prepare } from "./search";
 import { initTools } from "./tools";
 import { settings } from "./settings";
@@ -56,19 +57,33 @@ export async function boot(): Promise<void> {
     const color = (i: number) => GROUP_COLORS[i];
     const ready = fs.length >= MIN_GROUP;
 
-    // Legend
+    // Fighter cards (same card as the directory, tinted with the fighter's group colour); empty slots up to two
     $("#g-pop").textContent = !fs.length ? "" : division ? `Percentiles vs ${division}` : "Percentiles vs all fighters";
-    $("#g-legend").innerHTML = fs
-      .map(
-        (f, i) => `<li class="grp__item" style="--gc:${color(i)}">
-          <span class="grp__dot" aria-hidden="true"></span>
-          <div class="grp__who"><b>${esc(f.name)}</b>
-            <span class="muted">${esc(f.weight_class ?? "No division")} · ${esc(recordText(f))}</span>
-            ${pcts[i] ? "" : `<span class="nodata">No data · ${NO_DATA}</span>`}</div>
+    const stat = (v: number | null | undefined, d: number, suffix = "") => (v == null ? DASH : `${v.toFixed(d)}${suffix}`);
+    const finish = (f: Fighter) => {
+      const wins = Object.values(f.wins_by).reduce((a, b) => a + b, 0);
+      return wins ? ((f.wins_by["KO/TKO"] + f.wins_by.SUB) / wins) * 100 : null;
+    };
+    const cards = fs.map(
+      (f, i) => `<li class="dcard panel grp__card" data-accent="none" style="--solo:${color(i)}" aria-label="${esc(f.name)}">
+          <div class="id--square dcard__photo">${portrait(f)}${championMark(f)}</div>
           <button type="button" class="grp__rm" data-slug="${f.slug}" aria-label="Remove ${esc(f.name)} from the group"><span aria-hidden="true">×</span></button>
+          <div class="dcard__body">
+            <h3 class="dcard__name"><a href="/fighters/${esc(f.slug)}/">${esc(f.name)}</a></h3>
+            <p class="dcard__sub"><span>${esc(f.weight_class ?? "No division")}</span><span class="dcard__rec">${esc(recordText(f))}</span></p>
+            ${badges(f, true, true)}
+            ${pcts[i] ? "" : `<span class="nodata">No data · ${NO_DATA}</span>`}
+            <dl class="dcard__stats">
+              <div><dt>SLpM</dt><dd>${stat(f.career?.slpm, 2)}</dd></div>
+              <div><dt>TDAvg</dt><dd>${stat(f.career?.td_avg, 2)}</dd></div>
+              <div><dt>Finish</dt><dd>${stat(finish(f), 0, "%")}</dd></div>
+            </dl>
+          </div>
         </li>`,
-      )
-      .join("");
+    );
+    for (let i = fs.length; i < MIN_GROUP; i++) cards.push(`<li class="grp__slot" aria-hidden="true">Add a fighter</li>`);
+    $("#g-legend").innerHTML = cards.join("");
+    fitBadges($("#g-legend"));
 
     // Radar: one polygon per fighter with data; empty web below 2 fighters
     const radar = $("#g-radar");
@@ -79,14 +94,23 @@ export async function boot(): Promise<void> {
     radar.setAttribute("aria-label", ready ? `Radar of the eight style percentiles for ${fs.map((f) => f.name).join(", ")}` : "Empty radar: add at least 2 fighters");
 
     // Chart block (needs two fighters; the dialog opens from a point in the fighter's colour)
+    // Below two fighters the block stays as a skeleton: empty charts, controls off.
     const block = $("#g-charts");
-    block.hidden = !ready;
+    block.classList.toggle("is-skel", !ready);
+    block.inert = !ready;
     if (ready) drawCharts($("#app"), fs.map((f, i) => ({ f, color: color(i) })), fs.map(() => "solo"));
+    else disposeCharts(block);
 
     // Table
     const panel = $("#g-table-panel");
-    panel.hidden = !ready;
-    if (ready) {
+    panel.classList.toggle("is-skel", !ready);
+    if (!ready) {
+      const names = Array.from({ length: MIN_GROUP }, (_, i) => fs[i]?.name);
+      const head = names.map((n) => `<th scope="col">${n ? esc(n) : '<span class="skel skel--name"></span>'}</th>`).join("");
+      const cell = `<td><span class="skel"></span><span class="grp__bar"></span></td>`.repeat(MIN_GROUP);
+      const rows = METRICS.map(([, label]) => `<tr><th scope="row">${label}</th>${cell}</tr>`).join("");
+      $("#g-table").innerHTML = `<caption class="sr">Empty metrics table: add at least 2 fighters</caption><thead><tr><th scope="col"><span class="sr">Metric</span></th>${head}</tr></thead><tbody>${rows}</tbody>`;
+    } else {
       const best = bestPerRow(pcts, METRICS.map(([m]) => m));
       const head = fs.map((f, i) => `<th scope="col" style="--gc:${color(i)}"><span class="grp__dot" aria-hidden="true"></span>${esc(f.name)}</th>`).join("");
       const rows = METRICS.map(([m, label]) => {
@@ -148,5 +172,7 @@ export async function boot(): Promise<void> {
     void render();
   });
   document.addEventListener("settings:change", () => void render());
+  addEventListener("resize", () => fitBadges($("#g-legend")));
+  document.fonts?.ready.then(() => fitBadges($("#g-legend")));
   void render();
 }

@@ -5,10 +5,8 @@ import Base from "../../layouts/Base.astro";
 
 <Base title="Fighters · UFC Fighter Compare" description="Every UFC fighter since 2010: filter by division, style and specialty, and open a profile." glow="none">
   <main class="wide dir">
-    <header class="dir__head">
-      <h1 class="display">Fighters</h1>
-      <p class="muted"><span id="dir-count" aria-live="polite">Fighters</span> with a UFC fight since 2010.</p>
-    </header>
+    <h1 class="sr">Fighters</h1>
+    <p class="sr"><span id="dir-count" aria-live="polite">Fighters</span> with a UFC fight since 2010.</p>
     <form class="dir__filters panel" role="search" id="dir-form" aria-label="Filter fighters" onsubmit="return false">
       <label class="sr" for="dir-q">Search by name</label>
       <input id="dir-q" class="dir__input" type="search" placeholder="Search by name" autocomplete="off" spellcheck="false" />

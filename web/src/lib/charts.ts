@@ -867,5 +867,8 @@ export function drawCharts(root: ParentNode, entries: Entry[], tones: string[] =
 }
 
 export function disposeCharts(root: ParentNode): void {
-  for (const el of root.querySelectorAll<HTMLElement>("[data-chart]")) echarts.getInstanceByDom(el)?.dispose();
+  for (const el of root.querySelectorAll<HTMLElement>("[data-chart]")) {
+    echarts.getInstanceByDom(el)?.dispose();
+    drawers.delete(el); // a later resize must not redraw the old data
+  }
 }

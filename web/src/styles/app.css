@@ -493,8 +493,6 @@ kbd { font: 600 11px var(--ui); color: var(--faint); background: rgb(255 255 255
 
 /* fighters directory */
 .dir { padding-block: 24px 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
-.dir__head { display: grid; gap: 6px; }
-.dir__head .display { font-size: 56px; }
 .dir__input, .dir__filters select { height: 42px; padding: 0 12px; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.07); color: var(--text); font: 500 14px var(--ui); }
 .ghost--sm { height: 30px; padding: 0 10px; font-size: 12px; }
 
@@ -1034,7 +1032,7 @@ body[data-glow="none"]::before { background: none; }
 }
 @media (max-width: 1099px) { .car { --n: 3; --k: 2; } }
 @media (max-width: 759px) { .car { --n: 2.2; --k: 2; } }
-@media (max-width: 479px) { .car { --n: 1.2; --k: 1; } .dir__head .display { font-size: 44px; } }
+@media (max-width: 479px) { .car { --n: 1.2; --k: 1; } }
 @media (prefers-reduced-motion: reduce) { .car__bar span { transition: none; } }
 
 /* fighters table (spec 12 #4): the v0.5 table styles, plus archetype word colours and belt icons */
@@ -1286,3 +1284,18 @@ body[data-glow="none"]::before { background: none; }
   .mrow { grid-template-columns: 52px minmax(0, 1fr) minmax(84px, auto) minmax(0, 1fr) 52px; gap: 6px; }
   .mrow__l { font-size: 12px; }
 }
+
+/* Groups: fighter cards at the end (directory card) and skeletons below two fighters (Piero, 2026-12-18). */
+.grp__fighters { display: grid; gap: 12px; }
+.grp__cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.grp__card { cursor: auto; }
+.grp__card .grp__rm { position: absolute; top: 8px; right: 8px; z-index: 3; background: rgb(0 0 0 / 0.45); color: var(--text); }
+.grp__card .dcard__photo .credit { top: 60px; }
+.grp__card .grp__rm:hover { background: rgb(0 0 0 / 0.7); }
+.grp__card .nodata { font-size: 12px; color: var(--faint); }
+.grp__slot { display: grid; place-items: center; min-height: 320px; border: 1px dashed var(--line); border-radius: var(--r); color: var(--faint); font-size: 13px; }
+.skel { display: block; width: 56px; height: 14px; border-radius: 4px; background: rgb(255 255 255 / 0.08); }
+.skel--name { width: 96px; }
+.is-skel [data-chart] { position: relative; border-radius: 10px; background: repeating-linear-gradient(to top, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 25%); }
+.is-skel [data-chart]::after { content: "Add at least 2 fighters"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); font-size: 13px; }
+.is-skel .panel__head, .is-skel .ret__side, .is-skel .career__pick { opacity: 0.45; }
