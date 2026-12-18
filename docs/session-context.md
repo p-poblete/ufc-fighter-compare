@@ -141,3 +141,8 @@ Actualizado: 2026-12-18
 ### Siguiente paso (v0.12)
 1. Push y despliegue cuando Piero lo apruebe.
 2. Menores abiertos: (a) `groups-page.ts`: si falla la carga de un miembro con categoría sola, el aviso «A fighter could not load» queda pisado; (b) `pipeline/groups.py`: KeyError sin guarda si un miembro no tiene `ix` o peleas; (c) `r1_pct` sin uso en Groups (no hay tabla lateral); (d) radar ilegible con cientos de miembros (aceptado, P7; Piero decide si quiere tope).
+
+## v0.12.1 (2026-12-18, commit 4e80d5b)
+- Módulo Fighters de Groups = carrusel del directorio; «See N fighters» despliega los miembros como tarjetas del directorio en una banda con el color y la etiqueta de la categoría (tandas de 24, filtro, Add / In group, Add all, foco conservado). Tarjeta compartida en `web/src/lib/dcard.ts`. Retiradas las filas del panel y las tarjetas compactas (spec §15.1 #13).
+- Verificado: tsc, build 10.058 páginas, pytest 128; linceo 1280/390 OK; censor LISTO tras arreglar el foco.
+- Siguiente: push y despliegue cuando Piero lo apruebe (6 commits locales).
