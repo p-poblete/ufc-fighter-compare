@@ -303,6 +303,7 @@ JSON para la web:
 | 2026-11-28 | Funcionalidad de §12 con decisiones de Piero, ronda 2 (revisor nuevo) | LISTO CON CAMBIOS | 12/12: apodo `k` nuevo en `directory.json`; `pairQuery`, `groupQuery` y `popstate` conservan `chart`/`mode`; modo por defecto Line en el perfil (CA22) y Points en portada y grupos; diálogo de pelea en grupos con tono `solo` y color del peleador; `similar` sin percentil de división = «No data» y 0 candidatos = `[]` con mensaje; controles no usados ocultos con su valor; «Other» en Methods; sin tablas laterales en grupos; Returns/Line sin media y con break-even; Compare de la tabla `/?a=<slug>`; «todas las entradas» en lugar de 2.304; propuesta de barra copiada en §12.3 antes del corte 6 | — |
 | 2026-11-29 | Funcionalidad de §13 (1 revisor) | LISTO CON CAMBIOS | 8/8: se mantiene `pipeline/requirements.txt` (+numpy) en lugar de duplicarlo; grupo `data-main` compartido y `pull --rebase` antes del push; umbral del 95 % de filas en fotos y enriquecimiento; `freshness` a 35 días por los parones del calendario; CA36 sin la caché de un clon limpio; `git add` solo de `data` y `web/public/data`; fecha UTC en «Update sources»; `meta.json` ausente o inválido | — |
 | 2026-12-02 | Funcionalidad de §14 (1 revisor) | LISTO CON CAMBIOS | 9/9: «reverso alike» del perfil (no existe) aclarado; cuadros del récord y gráfico del perfil siguen con el diálogo; filas `<a>` sin `data-fight`; condición de «No data» con fixture; cuotas de un lado; orden fijo de divisiones en Same night; sitemap con el módulo común; cabecera común con nivel de título y cierre opcionales; «primera pelea registrada (desde 2010)» | — |
+| 2026-12-18 | Funcionalidad de §15 (1 revisor) | LISTO CON CAMBIOS | 10/10: Fight length de categoría sin periodo y con `r1_pct`; Methods y Fight length en porcentajes si hay categoría; `min_n` parametrizable para el test; regla de ids (`slugify`) y tabla cerrada de iniciales; `division` en `GroupProfile` y miembro `Fighter \| GroupProfile`; caché de `loadGroups` corregida; carga antes de `parseGroup` y aviso si falla; `finish` sobre sumas y `duration` por lado; texto de la nota de división; pertenencia a cinturones y categoría retirada = «not found». Sin descartes. |
 
 ## 11. Ampliación v0.8 (revisión de Piero del 2026-11-24)
 
@@ -581,3 +582,63 @@ Cada corte con commit propio y revisión de censor; minos al final. Toda decisi�
 
 - [x] P1. Disposición de la página (Piero, 2026-12-02: **sí**, se enseña boceto en el corte 2): propuesta, cabecera a todo el ancho; debajo dos columnas en escritorio (izquierda Result y Betting; derecha Striking y Grappling), luego Contexto de carrera en dos columnas espejo (A | B) y Same night a todo el ancho; en móvil, una columna en ese orden. Se enseña con boceto en el corte 2 · Piero.
 - [x] P2. ¿El historial de la comparación (`/`) también enlaza a la vista, o sigue con el diálogo? · Piero, 2026-12-02: **diálogo** (se sigue comparando; «Full fight view» lleva a la vista).
+
+## 15. Ampliación v0.12: categorías en Groups (2026-12-18)
+
+Origen: Piero, 2026-12-18. Aprobado: **opción A** (perfiles promedio como miembros del grupo, no «añadir en bloque»); categorías división, arquetipo, disciplina y campeones; **subir el límite** de miembros; categoría con monograma o icono en lugar de la foto y borde punteado. Previo, sin commit aún: tarjetas del directorio al final de Groups, esqueleto por debajo de 2 miembros y cabeceras de Fighters y Groups retiradas.
+
+**Datos disponibles:** el cliente solo tiene por peleador `directory.json` (SLpM, TDAvg, Finish, índice) y su ficha completa bajo demanda. Un promedio de las 8 métricas, sus percentiles, métodos o duración no se puede calcular en el cliente sin descargar ~2.300 fichas: se precalcula en el pipeline.
+
+### 15.1 Qué entra
+
+| # | Pieza | Definición |
+|---|---|---|
+| 1 | `groups.json` | `pipeline/export.py` escribe `web/public/data/groups.json`: un perfil por categoría con `id`, `kind` (`division`, `archetype`, `discipline`, `belt`), `label`, `n` (peleadores que cuentan), `career` (media de las 8 métricas), `percentiles` `{global, division}` (media de los percentiles de los miembros; `division` solo en categorías de división), `wins_by`/`losses_by` (sumas), `duration` (misma forma que la ficha, sobre las peleas de los miembros), `finish` = (KO/TKO + SUB) / victorias **sobre las sumas** (no media de los `finish` individuales), `sl`/`td` para la tarjeta, `division` (la división en `div:`; `null` en el resto) e `initials`. `duration` cuenta cada pelea **una vez por miembro** (una pelea entre dos lightweights entra dos veces en `div:lightweight`), siempre sobre todas las peleas desde 2010 (sin periodo), y añade `r1_pct` (% terminadas en el 1.er asalto). Miembros: la población de percentiles (`percentile_population`, ≥ 3 peleas UFC y métricas). Cinturones: miembro de `belt:<tipo>` = tiene al menos un cinturón de ese tipo (un peleador puede estar en `belt:champion` y `belt:former`). Solo se publican categorías con `n ≥ min_n` (parámetro, 5 en el build). **Ids:** `<prefijo>:` + `slugify(label)` de `pipeline/data.py` (`div:womens-strawweight`, `disc:bjj`, `belt:interim`); un test fija los ids de hoy para que no cambien entre builds. **Iniciales** (tabla cerrada; un test comprueba que no se repiten): divisiones FLY, BW, FW, LW, WW, MW, LHW, HW, CW y W-SW, W-FLY, W-BW, W-FW; arquetipos STR, GRP, BAL; disciplinas BJJ, BOX, MT, WR, KB, KAR, JUD, SAM, KF, TKD; cinturones CH, INT, FMR. Determinista; tamaño objetivo < 40 KB. |
+| 2 | Tipos y carga | `GroupProfile` en `web/src/lib/data.ts` y `loadGroups()` con una promesa memorizada (caché en memoria como `loadFighter`). Se carga en `/groups/` solo al abrir la pestaña Categories o si la URL trae una categoría: un elemento de `?f=` con prefijo `div:`, `arch:`, `disc:` o `belt:` es una categoría, y si hay alguno se espera a `loadGroups()` antes de `parseGroup`. Si la carga falla: aviso «Categories could not load» y las categorías se quitan de la lista. Un miembro es `Fighter | GroupProfile` (discriminado por `kind`); `groupPopulation`, `groupPcts`, la tarjeta y `drawCharts` (Methods y Fight length) aceptan los dos. |
+| 3 | URL | `?f=` admite slugs e ids de categoría mezclados (`?f=islam-makhachev,div:lightweight`). `parseGroup` valida ambos; un id desconocido (o una categoría que dejó de publicarse por `n < min_n`) da «Category not found: …». Sin duplicados. |
+| 4 | Límite | `MAX_GROUP` pasa de 4 a **15** (P1); `GROUP_COLORS` pasa a 15 colores distintos entre sí y de los de las esquinas (P2): los 4 actuales primero, para que los grupos existentes no cambien de color; textos «Up to 15». Con más de 6 miembros el radar baja el relleno y resalta el polígono al pasar por su tarjeta o su columna. |
+| 5 | Selector | El selector «Add fighter» gana dos pestañas, **Fighters** y **Categories**. Categories lista las categorías por tipo (Division, Archetype, Discipline, Belt) con su `n`; filtro por texto; teclado igual que el de peleadores. |
+| 6 | Tarjeta de categoría | Misma tarjeta `.grp__card` con borde punteado; en lugar de la foto, las iniciales de la categoría (P3: «LW», «GR», «CH»); nombre, «N fighters» y los 3 stats (`sl`, `td`, `finish`). Botón × igual. Sin enlace (no hay página de categoría). `document.title` usa la etiqueta de la categoría como un nombre más. |
+| 7 | Radar y tabla | La categoría es un polígono y una columna más con sus percentiles medios; la tabla muestra el valor medio y «avg» en la cabecera. Compite en «best per row». Población: si todos los miembros con datos son de la misma división (una categoría cuenta como su `division`; arquetipo, disciplina y cinturón, con `division` nulo, fuerzan globales), percentiles de división; si no, globales (regla actual de `groupPopulation`). Si se usan percentiles de división y hay una categoría de división, bajo la tabla: «Division average: its percentiles sit near 50 by definition». |
+| 8 | Gráficos | Methods y Fight length incluyen la categoría. Con al menos una categoría en el grupo, **los dos pasan a porcentajes** para todos los miembros (Methods: % de victorias y de derrotas por método; Fight length: % de peleas por tramo), porque una división suma miles de peleas frente a decenas de un peleador; sin categorías siguen en conteos como hoy. La categoría ignora el periodo del bloque (siempre todas sus peleas) y lo dice una nota cuando el periodo no es «todo»: «Categories always use all fights since 2010». En la tabla de Fight length, «Finished in round 1» de la categoría sale de `r1_pct`. Performance y Betting returns son pelea a pelea: la categoría no se dibuja y el bloque lo indica con una nota («Categories are averages: not shown in per-fight charts»). |
+
+### 15.2 Fuera de alcance
+
+- Añadir en bloque los N mejores de una categoría (opción B).
+- Categorías combinadas (p. ej. «Grapplers de Lightweight») y top N por índice.
+- ROI agregado de una categoría.
+- Categorías en la comparación `/` o en el directorio.
+
+### 15.3 Criterios de aceptación v0.12
+
+- [ ] CA54. Dado `python -m pipeline.build`, `groups.json` existe, es determinista, pesa < 40 KB y cada perfil cumple: `n` = número de miembros de la población en esa categoría; `career` y `percentiles` son la media de los miembros (test con fixture de 3 peleadores y `min_n=1`); `wins_by` es la suma; `finish` sale de las sumas; con `min_n=5` esa categoría no se publica; los ids y las iniciales son los de #1 y no se repiten.
+- [ ] CA55. `?f=islam-makhachev,div:lightweight,arch:grappler` se abre con los tres miembros; un id de categoría inválido muestra el aviso y se quita de la URL; más de 15 miembros se recortan con «Up to 15».
+- [ ] CA56. Desde la pestaña Categories se añade y quita una categoría con ratón y con teclado; la tarjeta se distingue de un peleador (borde punteado, sin foto).
+- [ ] CA57. Radar, tabla, Methods y Fight length dibujan la categoría (Methods y Fight length en porcentajes cuando hay alguna, con la nota de periodo si aplica); Performance y Betting returns la omiten con la nota; con solo categorías (≥ 2) el bloque funciona y los gráficos pelea a pelea quedan como esqueleto.
+- [ ] CA58. Con 15 miembros, el radar sigue legible y las tarjetas no se desbordan a 1280 y 390 px (linceo); sin errores de consola; pytest, ruff, tsc y build pasan.
+
+### 15.4 Cortes
+
+| Corte | Qué se puede enseñar | Criterios | Depende de |
+|---|---|---|---|
+| 1. Datos | `groups.json` y tests del pipeline. | CA54 | — |
+| 2. URL y límite | `?f=` con categorías, 15 miembros y colores. | CA55 | corte 1, P1, P2 |
+| 3. Selector y tarjeta | Pestaña Categories y tarjeta punteada. | CA56 | corte 2, P3 |
+| 4. Radar, tabla y gráficos | Categoría en radar, tabla, Methods y Fight length; nota en los pelea a pelea. | CA57, CA58 | corte 3 |
+
+Cada corte con commit propio y revisión de censor; minos al final. Las decisiones visuales se enseñan a Piero antes de aplicarlas.
+
+### 15.5 Riesgos
+
+| Riesgo | Probabilidad | Plan |
+|---|---|---|
+| Los percentiles de división de una categoría de división son ~50 por construcción | Segura | En una categoría de división se usan los percentiles **globales** salvo que todo el grupo sea de esa división; entonces, la nota de #7. |
+| Una media esconde la dispersión (una división tiene estilos opuestos) | Media | La tarjeta y la tabla dicen «avg» y `n`; la dispersión queda fuera de alcance. |
+| Con 10–15 polígonos el radar se vuelve ilegible y la tabla, ancha | Alta | Relleno tenue y resaltado al pasar a partir de 7 miembros; la tabla ya hace scroll lateral; se valida en CA58. Si no basta, Piero decide bajar el límite a 10. |
+| Disciplinas con muy pocos peleadores | Media | Solo se publican categorías con `n ≥ 5`. |
+
+### 15.6 Preguntas abiertas
+
+- [x] P1. Límite de miembros · Piero, 2026-12-18: «hasta 10/15» → **15** (una constante; se baja a 10 si el radar no se lee).
+- [x] P2. Colores · Piero: «solamente que difieran» → paleta de 15 distinguibles entre sí sobre fondo oscuro, sin acercarse al rojo y azul de las esquinas; se comprueba con el validador del skill `dataviz`.
+- [x] P3. Tarjeta de categoría · Piero: **iniciales**.
