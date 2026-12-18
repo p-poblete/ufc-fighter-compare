@@ -8,12 +8,33 @@ import { SVGRenderer } from "echarts/renderers";
 import type { Fight, FightStats, Fighter, OddsType } from "./data";
 import { dateLong, esc, lastName } from "./format";
 import { CAREER_METRICS, METHODS, METRICS, ODDS_TYPES, clock, population } from "./render";
+import { BIG_GROUP, NOTE_NO_PERIOD, NOTE_PER_FIGHT, isGroup, type Member } from "./groups";
 
 echarts.use([LineChart, RadarChart, ScatterChart, BarChart, RadarComponent, GridComponent, TooltipComponent, MarkLineComponent, SVGRenderer]);
 
+/** A chart column: a fighter or (Methods and Fight length only) a category average. */
 export interface Entry {
+  f: Member;
+  color: string;
+}
+interface FighterEntry {
   f: Fighter;
   color: string;
+}
+const nameOf = (m: Member) => (isGroup(m) ? m.label : m.name);
+const shortOf = (m: Member) => (isGroup(m) ? m.label : lastName(m.name));
+/** A small note above a chart (or none): the chart's own element keeps it as its previous sibling. */
+function chartNote(el: HTMLElement, text: string | null): void {
+  let p = el.previousElementSibling as HTMLElement | null;
+  if (!p?.hasAttribute("data-cat-note")) {
+    if (!text) return;
+    p = document.createElement("p");
+    p.className = "desc grp__catnote";
+    p.setAttribute("data-cat-note", "");
+    el.before(p);
+  }
+  p.hidden = !text;
+  p.textContent = text ?? "";
 }
 /** "all", `${n}y` (years back) or `${n}` (last n fights). */
 type Range = string;
@@ -120,7 +141,7 @@ const SHORT: Record<string, string> = {
   td_avg: "Takedowns", td_acc: "TD accuracy", td_def: "TD defence", sub_avg: "Submissions",
 };
 
-function radar(el: HTMLElement, entries: Entry[], layer: string) {
+function radar(el: HTMLElement, entries: FighterEntry[], layer: string) {
   const pop = population(entries[0]?.f ?? null, entries[1]?.f ?? null);
   const shown = entries.filter((_, i) => layer === "both" || layer === (i === 0 ? "a" : "b"));
   const series = shown
@@ -239,10 +260,17 @@ export interface PolyEntry {
   color: string;
   values: number[]; // one percentile per METRICS row
 }
+/** Highlights one polygon by name (card, table column or panel row hover); null clears it. */
+export function highlightGroupPoly(el: HTMLElement, name: string | null): void {
+  const chart = instance(el);
+  chart.dispatchAction({ type: "downplay" });
+  if (name) chart.dispatchAction({ type: "highlight", seriesName: name });
+}
 const lastPolys = new WeakMap<HTMLElement, PolyEntry[]>();
 export function drawGroupRadar(el: HTMLElement, polys: PolyEntry[]): void {
   lastPolys.set(el, polys);
   const chart = instance(el);
+  const big = polys.length >= BIG_GROUP; // no fill, thin line (spec §15.1 #12)
   // Pixel radius from the box (room left for the axis names), as on the home radar.
   const radius = Math.max(50, Math.min(el.clientHeight / 2 - 34, el.clientWidth / 2 - (el.clientWidth < 480 ? 96 : 118)));
   chart.setOption(
@@ -263,13 +291,15 @@ export function drawGroupRadar(el: HTMLElement, polys: PolyEntry[]): void {
         type: "radar" as const,
         name: p.name,
         silent: true,
-        symbolSize: 5,
+        symbolSize: big ? 0 : 5,
+        emphasis: { focus: "series" as const, lineStyle: { width: 3.5 }, areaStyle: { opacity: 0.25 } },
+        blur: { lineStyle: { opacity: 0.12 }, areaStyle: { opacity: 0.02 } },
         data: [
           {
             value: p.values.map((v) => Math.round(v)),
-            lineStyle: { color: p.color, width: 2.5 },
+            lineStyle: { color: p.color, width: big ? 1 : 2.5 },
             itemStyle: { color: p.color },
-            areaStyle: { color: p.color, opacity: 0.1 },
+            ...(big ? {} : { areaStyle: { color: p.color, opacity: 0.1 } }),
           },
         ],
       })),
@@ -300,7 +330,7 @@ const PERF: Record<PerfMetric, { label: string; unit: string; digits: number; va
   sub: { label: "Submission attempts", unit: "", digits: 0, value: (x) => (x.stats ? x.stats.sub_att : null) },
 };
 
-function perf(el: HTMLElement, entries: Entry[], metric: PerfMetric, range: Range, tones: string[], mode: Mode) {
+function perf(el: HTMLElement, entries: FighterEntry[], metric: PerfMetric, range: Range, tones: string[], mode: Mode) {
   const cfg = PERF[metric];
   const fmt = (v: number) => `${v.toFixed(cfg.digits)}${cfg.unit}`;
   const series = entries.map((e, s) => {
@@ -319,7 +349,7 @@ function perf(el: HTMLElement, entries: Entry[], metric: PerfMetric, range: Rang
       emphasis,
       cursor: "pointer",
       avg,
-      markLine: avg == null ? undefined : avgLine("yAxis", avg, e.color, `${lastName(e.f.name)} avg ${fmt(avg)}`),
+      markLine: avg == null || entries.length > 4 ? undefined : avgLine("yAxis", avg, e.color, `${lastName(e.f.name)} avg ${fmt(avg)}`),
       data: pts.map(({ x, i, v }) => ({ value: [x.date, v], symbol: symbolFor(x.result), fight: x, fighter: e.f.name, slug: e.f.slug, idx: i, tone: tones[s], color: e.color, avg })),
     };
   });
@@ -372,7 +402,7 @@ const shortDate = (iso: string) => {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
 };
 
-function career(el: HTMLElement, entry: Entry, metric: string, tone: string, mode: Mode) {
+function career(el: HTMLElement, entry: FighterEntry, metric: string, tone: string, mode: Mode) {
   const cfg = CAREER[metric] ?? CAREER.sig_landed;
   const label = CAREER_METRICS.find(([k]) => k === metric)?.[1] ?? metric;
   const fmt = (v: number) => `${v.toFixed(cfg.digits)}${cfg.unit}`;
@@ -442,7 +472,7 @@ function oddsType(o: number): OddsType {
 const stakeReturn = (x: Fight, stake: number) => (x.result === "W" ? stake * (x.odds! - 1) : x.result === "L" ? -stake : 0);
 
 /** Betting returns as a line: running net result of a 100 bet on every priced fight, by date; break-even at 0. */
-function roiLine(entries: Entry[], priced: { x: Fight; i: number }[][], tones: string[]) {
+function roiLine(entries: FighterEntry[], priced: { x: Fight; i: number }[][], tones: string[]) {
   const series = entries.map((e, s) => {
     let total = 0;
     const data = [...priced[s]].reverse().map(({ x, i }) => {
@@ -482,7 +512,7 @@ function roiLine(entries: Entry[], priced: { x: Fight; i: number }[][], tones: s
   return { option, series };
 }
 
-function roi(el: HTMLElement, entries: Entry[], range: Range, tones: string[], mode: Mode) {
+function roi(el: HTMLElement, entries: FighterEntry[], range: Range, tones: string[], mode: Mode) {
   // Rows of the odds types hold one dot column per fighter, spread around the row centre (2 fighters: ±0.17).
   const step = Math.min(0.34, 0.72 / entries.length);
   const offsets = entries.map((_, s) => (entries.length > 1 ? (s - (entries.length - 1) / 2) * step : 0));
@@ -496,7 +526,7 @@ function roi(el: HTMLElement, entries: Entry[], range: Range, tones: string[], m
       symbolSize: POINT,
       emphasis,
       cursor: "pointer",
-      markLine: avg == null ? undefined : avgLine("xAxis", avg, e.color, `${lastName(e.f.name)} avg ${signedNum(avg)}`, s, "start"), // y axis is inverted: start = top
+      markLine: avg == null || entries.length > 4 ? undefined : avgLine("xAxis", avg, e.color, `${lastName(e.f.name)} avg ${signedNum(avg)}`, s, "start"), // y axis is inverted: start = top
       data: priced[s].map(({ x, i }) => ({
         value: [Math.round(stakeReturn(x, 100)), ODDS_TYPES.indexOf(oddsType(x.odds!)) + offsets[s]],
         symbol: symbolFor(x.result),
@@ -567,28 +597,44 @@ function roi(el: HTMLElement, entries: Entry[], range: Range, tones: string[], m
 const BINS = [0, 5, 10, 15, 20, 25];
 
 function duration(el: HTMLElement, entries: Entry[], range: Range, mode: Mode) {
-  const sets = entries.map((e) => inRange(e.f.fights, range).map(({ x }) => x).filter((x) => x.fight_time_s != null));
-  const bars = entries.map((e, s) => {
-    const fs = sets[s];
-    // Right-closed bins like the pipeline: a 15:00 decision belongs to 10–15.
-    const counts = BINS.slice(0, -1).map((lo, i) => fs.filter((x) => { const m = x.fight_time_s! / 60; return (i === 0 ? m >= lo : m > lo) && m <= BINS[i + 1]; }).length);
-    const data = counts.map((c, i) => ({ value: c, bin: i, total: fs.length }));
+  // With a category in the chart every column is in percent (a division adds up thousands of fights); categories ignore the span.
+  const pct = entries.some((e) => isGroup(e.f));
+  chartNote(el, pct && range !== "all" ? NOTE_NO_PERIOD : null);
+  const stats = entries.map((e) => {
+    if (isGroup(e.f)) {
+      const du = e.f.duration;
+      return { e, counts: du.bins.map((b) => b.count), n: du.n, avg: du.avg_minutes, dec: du.decision_pct, r1: du.r1_pct ?? null };
+    }
+    const fs = inRange(e.f.fights, range).map(({ x }) => x).filter((x) => x.fight_time_s != null);
+    const decided = fs.filter((x) => x.result !== "NC");
+    return {
+      e,
+      // Right-closed bins like the pipeline: a 15:00 decision belongs to 10–15.
+      counts: BINS.slice(0, -1).map((lo, i) => fs.filter((x) => { const m = x.fight_time_s! / 60; return (i === 0 ? m >= lo : m > lo) && m <= BINS[i + 1]; }).length),
+      n: fs.length,
+      avg: fs.length ? fs.reduce((t, x) => t + x.fight_time_s!, 0) / fs.length / 60 : null,
+      dec: decided.length ? (decided.filter((x) => x.method === "DEC").length / decided.length) * 100 : null,
+      r1: fs.length ? (fs.filter((x) => x.round === 1 && x.method !== "DEC").length / fs.length) * 100 : null,
+    };
+  });
+  const bars = stats.map(({ e, counts, n }) => {
+    const data = counts.map((c, i) => ({ value: pct ? (n ? (c / n) * 100 : 0) : c, count: c, bin: i, total: n }));
     // Line: a frequency polygon over the same bins; a fighter with no fights in the span has no series.
     if (mode === "line") {
       return {
         type: "line" as const,
-        name: e.f.name,
+        name: nameOf(e.f),
         symbolSize: 9,
         itemStyle: { color: e.color },
         lineStyle: { color: e.color, width: 2.5 },
         areaStyle: { color: e.color, opacity: 0.08 },
         emphasis: { scale: false, itemStyle: { borderColor: "#fff", borderWidth: 2 } },
-        data: fs.length ? data : [],
+        data: n ? data : [],
       };
     }
     return {
       type: "bar" as const,
-      name: e.f.name,
+      name: nameOf(e.f),
       barMaxWidth: 34,
       barGap: "12%",
       itemStyle: { color: e.color, borderRadius: [4, 4, 0, 0] },
@@ -597,10 +643,8 @@ function duration(el: HTMLElement, entries: Entry[], range: Range, mode: Mode) {
     };
   });
   // Averages ride on a hidden 0–25 value axis laid exactly over the five round-long categories.
-  const avgs = entries.map((e, s) => {
-    const fs = sets[s];
-    const avg = fs.length ? fs.reduce((t, x) => t + x.fight_time_s!, 0) / fs.length / 60 : null;
-    return { type: "scatter" as const, xAxisIndex: 1, data: [], silent: true, markLine: avg == null ? undefined : avgLine("xAxis", avg, e.color, `${lastName(e.f.name)} avg ${avg.toFixed(1)} min`, s) };
+  const avgs = stats.map(({ e, avg }, s) => {
+    return { type: "scatter" as const, xAxisIndex: 1, data: [], silent: true, markLine: avg == null || entries.length > 4 ? undefined : avgLine("xAxis", avg, e.color, `${shortOf(e.f)} avg ${avg.toFixed(1)} min`, s) };
   });
   instance(el).setOption(
     {
@@ -609,35 +653,26 @@ function duration(el: HTMLElement, entries: Entry[], range: Range, mode: Mode) {
       tooltip: {
         ...tooltip,
         trigger: "item",
-        formatter: (p: { seriesName: string; data: { value: number; bin: number; total: number } }) => {
-          const { value, bin, total } = p.data;
-          return `<b>${esc(lastName(p.seriesName))}</b> · ended in round ${bin + 1} time (${BINS[bin]}–${BINS[bin + 1]} min)<br><b>${value}</b> of ${total} fights (${total ? Math.round((value / total) * 100) : 0}%)`;
+        formatter: (p: { seriesName: string; data: { count: number; bin: number; total: number } }) => {
+          const { count, bin, total } = p.data;
+          const who = stats.find((x) => nameOf(x.e.f) === p.seriesName)!.e.f;
+          return `<b>${esc(shortOf(who))}</b> · ended in round ${bin + 1} time (${BINS[bin]}–${BINS[bin + 1]} min)<br><b>${count}</b> of ${total} fights (${total ? Math.round((count / total) * 100) : 0}%)`;
         },
       },
       xAxis: [
         { type: "category", data: BINS.slice(0, -1).map((lo, i) => `R${i + 1} · ${lo}–${BINS[i + 1]} min`), ...axis, splitLine: { show: false } },
         { type: "value", min: 0, max: 25, show: false },
       ],
-      yAxis: { type: "value", ...axis, minInterval: 1 },
+      yAxis: pct ? { type: "value", ...axis, min: 0, axisLabel: { ...axis.axisLabel, formatter: "{value}%" } } : { type: "value", ...axis, minInterval: 1 },
       series: [...bars, ...avgs],
     },
     true,
   );
   const slot = el.closest(".panel")?.querySelector<HTMLElement>('[data-slot="dur-table"]');
   if (slot) {
-    const stats = entries.map((e, s) => {
-      const fs = sets[s];
-      const decided = fs.filter((x) => x.result !== "NC");
-      return {
-        e,
-        n: fs.length,
-        avg: fs.length ? fs.reduce((t, x) => t + x.fight_time_s!, 0) / fs.length / 60 : null,
-        dec: decided.length ? (decided.filter((x) => x.method === "DEC").length / decided.length) * 100 : null,
-        r1: fs.length ? (fs.filter((x) => x.round === 1 && x.method !== "DEC").length / fs.length) * 100 : null,
-      };
-    });
-    const row = (label: string, v: (s: (typeof stats)[number]) => string) => `<tr><th scope="row">${label}</th>${stats.map((s) => `<td class="num">${v(s)}</td>`).join("")}</tr>`;
-    slot.innerHTML = `<table class="mini"><thead><tr><th scope="col"></th>${stats.map((s) => `<th scope="col" class="num" style="color:${s.e.color}">${esc(lastName(s.e.f.name))}</th>`).join("")}</tr></thead><tbody>
+    const rows = stats;
+    const row = (label: string, v: (s: (typeof stats)[number]) => string) => `<tr><th scope="row">${label}</th>${rows.map((s) => `<td class="num">${v(s)}</td>`).join("")}</tr>`;
+    slot.innerHTML = `<table class="mini"><thead><tr><th scope="col"></th>${rows.map((s) => `<th scope="col" class="num" style="color:${s.e.color}">${esc(shortOf(s.e.f))}</th>`).join("")}</tr></thead><tbody>
       ${row("Fights", (s) => `${s.n}`)}
       ${row("Average length", (s) => (s.avg == null ? "—" : `${s.avg.toFixed(1)} min`))}
       ${row("Go to the judges", (s) => (s.dec == null ? "—" : `${Math.round(s.dec)}%`))}
@@ -655,7 +690,10 @@ function shade(color: string, pct: number): string {
 }
 function methods(el: HTMLElement, entries: Entry[]) {
   // Two rows per fighter (wins above, losses below); the fighter's colour carries the identity, its shade the method.
+  // With a category in the chart every row is in percent of its wins or losses (a division adds up thousands of fights).
+  const pct = entries.some((e) => isGroup(e.f));
   const rows = entries.flatMap((e) => [{ e, kind: "Wins", by: e.f.wins_by }, { e, kind: "Losses", by: e.f.losses_by }]);
+  const sum = (by: Record<string, number>) => METHODS.reduce((t, [m]) => t + by[m], 0);
   const tint = (c: string, i: number) => (i === 0 ? c : i === 1 ? shade(c, 58) : i === 2 ? shade(c, 30) : "#6b7080");
   const series = METHODS.map(([k, label], i) => ({
     type: "bar" as const,
@@ -663,9 +701,9 @@ function methods(el: HTMLElement, entries: Entry[]) {
     stack: "m",
     barWidth: 16,
     emphasis: { itemStyle: { borderColor: "#fff", borderWidth: 2 } },
-    label: { show: true, color: "#fff", fontWeight: 800, fontSize: 12, fontFamily: font.fontFamily, formatter: (p: { value: number }) => (p.value ? String(p.value) : "") },
+    label: { show: true, color: "#fff", fontWeight: 800, fontSize: 12, fontFamily: font.fontFamily, formatter: (p: { value: number }) => (pct ? (p.value >= 4 ? `${Math.round(p.value)}%` : "") : p.value ? String(p.value) : "") },
     itemStyle: { borderColor: "#15171b", borderWidth: 1 },
-    data: rows.map((r) => ({ value: r.by[k], kind: r.kind, fighter: r.e.f.name, total: METHODS.reduce((t, [m]) => t + r.by[m], 0), itemStyle: { color: tint(r.e.color, i) } })),
+    data: rows.map((r) => ({ value: pct ? (sum(r.by) ? (r.by[k] / sum(r.by)) * 100 : 0) : r.by[k], count: r.by[k], kind: r.kind, fighter: shortOf(r.e.f), total: sum(r.by), itemStyle: { color: tint(r.e.color, i) } })),
   }));
   // A pair of rows per fighter with a gap between pairs: category spacing alone does not separate them, the name does.
   const h = 40 + rows.length * 30;
@@ -677,16 +715,16 @@ function methods(el: HTMLElement, entries: Entry[]) {
       tooltip: {
         ...tooltip,
         trigger: "item",
-        formatter: (p: { seriesName: string; data: { value: number; kind: string; fighter: string; total: number } }) => {
-          const { value, kind, fighter, total } = p.data;
-          return `<b>${esc(lastName(fighter))}</b> · ${kind.toLowerCase()} by ${p.seriesName.toLowerCase()}<br><b>${value}</b> of ${total} ${kind.toLowerCase()}${total ? ` (${Math.round((value / total) * 100)}%)` : ""}`;
+        formatter: (p: { seriesName: string; data: { count: number; kind: string; fighter: string; total: number } }) => {
+          const { count: value, kind, fighter, total } = p.data;
+          return `<b>${esc(fighter)}</b> · ${kind.toLowerCase()} by ${p.seriesName.toLowerCase()}<br><b>${value}</b> of ${total} ${kind.toLowerCase()}${total ? ` (${Math.round((value / total) * 100)}%)` : ""}`;
         },
       },
-      xAxis: { type: "value", ...axis, minInterval: 1, splitLine: { show: true, lineStyle: { color: LINE } } },
+      xAxis: pct ? { type: "value", ...axis, min: 0, max: 100, axisLabel: { ...axis.axisLabel, formatter: "{value}%" }, splitLine: { show: true, lineStyle: { color: LINE } } } : { type: "value", ...axis, minInterval: 1, splitLine: { show: true, lineStyle: { color: LINE } } },
       yAxis: {
         type: "category",
         inverse: true,
-        data: rows.map((r) => `${entries.indexOf(r.e)}|${r.e.f.name}|${r.kind}`),
+        data: rows.map((r) => `${entries.indexOf(r.e)}|${nameOf(r.e.f)}|${r.kind}`),
         ...axis,
         axisLine: { show: false },
         splitLine: { show: false },
@@ -694,7 +732,7 @@ function methods(el: HTMLElement, entries: Entry[]) {
         axisLabel: {
           ...axis.axisLabel,
           interval: 0,
-          formatter: (v: string) => { const [i, n, k] = v.split("|"); return k === "Wins" ? `{n${i}|${lastName(n)}} {k|${k}}` : `{k|${k}}`; },
+          formatter: (v: string) => { const [i, n, k] = v.split("|"); return k === "Wins" ? `{n${i}|${isGroup(entries[Number(i)].f) ? n : lastName(n)}} {k|${k}}` : `{k|${k}}`; },
           rich: { k: { color: MUTED, fontSize: 12, fontFamily: font.fontFamily }, ...Object.fromEntries(entries.map((e, i) => [`n${i}`, { color: e.color, fontWeight: 700, fontSize: 12, fontFamily: font.fontFamily }])) },
         },
       },
@@ -821,6 +859,8 @@ function initBlock(block: HTMLElement) {
 export function drawCharts(root: ParentNode, entries: Entry[], tones: string[] = ["a", "b"]): void {
   if (!entries.length) return;
   linkHistoryRows();
+  const real = entries.filter((e): e is FighterEntry => !isGroup(e.f));
+  const realTones = tones.filter((_, i) => !isGroup(entries[i]?.f));
   root.querySelectorAll<HTMLElement>("[data-tabs]").forEach(initBlock);
   for (const el of root.querySelectorAll<HTMLElement>("[data-chart]")) {
     const kind = el.dataset.chart;
@@ -828,10 +868,18 @@ export function drawCharts(root: ParentNode, entries: Entry[], tones: string[] =
     const range = () => rangeOf(panel);
     const mode = () => pressed(panel, "data-mode", "points") as Mode;
     let draw: () => void;
-    if (kind === "radar") draw = () => radar(el, entries, pressed(panel, "data-layer", "both"));
-    else if (kind === "perf") draw = () => perf(el, entries, pressed(panel, "data-metric", "slpm") as PerfMetric, range(), tones, mode());
-    else if (kind === "career") draw = () => career(el, entries[0], panel.querySelector<HTMLSelectElement>("[data-career-metric]")?.value ?? "sig_landed", tones[0], mode());
-    else if (kind === "roi") draw = () => roi(el, entries, range(), tones, mode());
+    // Per-fight charts take fighters only; a category is an average and says so (spec §15.1 #8).
+    const only = (draw: (es: FighterEntry[], ts: string[]) => void) => () => {
+      chartNote(el, real.length < entries.length ? NOTE_PER_FIGHT : null);
+      el.classList.toggle("chart--empty", !real.length);
+      el.closest("[data-view]")?.classList.toggle("view--empty", !real.length);
+      if (real.length) draw(real, realTones);
+      else echarts.getInstanceByDom(el)?.clear();
+    };
+    if (kind === "radar") draw = () => radar(el, real, pressed(panel, "data-layer", "both"));
+    else if (kind === "perf") draw = only((es, ts) => perf(el, es, pressed(panel, "data-metric", "slpm") as PerfMetric, range(), ts, mode()));
+    else if (kind === "career") draw = () => career(el, real[0], panel.querySelector<HTMLSelectElement>("[data-career-metric]")?.value ?? "sig_landed", tones[0], mode());
+    else if (kind === "roi") draw = only((es, ts) => roi(el, es, range(), ts, mode()));
     else if (kind === "dur") draw = () => duration(el, entries, range(), mode());
     else if (kind === "methods") draw = () => methods(el, entries);
     else continue;

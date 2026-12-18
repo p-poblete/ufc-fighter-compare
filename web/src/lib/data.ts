@@ -111,6 +111,8 @@ export interface Duration {
   avg_minutes: number | null;
   bins: { from: number; to: number; count: number }[];
   decision_pct: number | null;
+  /** Only in category profiles (groups.json): % of fights finished in round 1. */
+  r1_pct?: number | null;
 }
 
 /** The 16 per-fight statistic columns of fights.parquet, null where the source has none. */
@@ -191,4 +193,39 @@ export async function loadDirectory(): Promise<DirectoryEntry[]> {
   const res = await fetch(`${base}/directory.json`);
   if (!res.ok) throw new Error(`directory.json: HTTP ${res.status}`);
   return res.json();
+}
+
+export type GroupKind = "division" | "archetype" | "discipline" | "belt";
+
+/** One category average from groups.json (spec §15.1 #1). */
+export interface GroupProfile {
+  id: string;
+  kind: GroupKind;
+  label: string;
+  n: number;
+  career: Record<Metric, number>;
+  percentiles: { global: Record<Metric, number>; division?: Record<Metric, number>; inverted: Metric[] };
+  wins_by: Record<Method, number>;
+  losses_by: Record<Method, number>;
+  duration: Duration;
+  finish: number | null;
+  sl: number | null;
+  td: number | null;
+  division: string | null;
+  initials: string;
+  members: number[]; // positions in index.json, best composite index first
+}
+
+let groupsPromise: Promise<GroupProfile[]> | null = null;
+
+/** Category profiles; fetched once, on demand (a failure is not cached). */
+export function loadGroups(): Promise<GroupProfile[]> {
+  if (!groupsPromise) {
+    groupsPromise = fetch(`${base}/groups.json`).then((res) => {
+      if (!res.ok) throw new Error(`groups.json: HTTP ${res.status}`);
+      return res.json();
+    });
+    groupsPromise.catch(() => (groupsPromise = null));
+  }
+  return groupsPromise;
 }

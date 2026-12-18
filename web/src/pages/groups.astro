@@ -17,27 +17,30 @@ const men = all.filter((d) => !d.startsWith("Women's")).sort((x, y) => rank(x) -
 const women = all.filter((d) => d.startsWith("Women's")).sort((x, y) => rank(x) - rank(y));
 ---
 
-<Base title="Groups · UFC Fighter Compare" description="Compare two to four UFC fighters at once: one radar, one table, the best in each row." glow="none">
+<Base title="Groups · UFC Fighter Compare" description="Compare any number of UFC fighters and category averages at once: one radar, one table, the best in each row." glow="none">
   <link slot="head" rel="preload" href="/data/index.json" as="fetch" crossorigin="anonymous" />
   <main class="wide grp" id="app">
     <h1 class="sr">Groups</h1>
     <div class="col grp__add">
-      <Picker side="g" label="Add fighter" men={men} women={women} placeholder="Add fighter" />
+      <Picker side="g" label="Add fighter" men={men} women={women} placeholder="Add fighter" tabs />
     </div>
     <ul id="g-notes" class="grp__notes" role="status"></ul>
     <section class="panel grp__half grp__radar" aria-labelledby="g-h2">
       <div class="panel__head"><h2 id="g-h2">Style radar</h2></div>
+      <p id="g-radarnote" class="desc grp__catnote" hidden></p>
       <div id="g-radar" class="chart chart--radar" role="img" aria-label="Empty radar: add at least 2 fighters"></div>
     </section>
     <section class="panel grp__half is-skel" id="g-table-panel" aria-labelledby="g-h3">
       <div class="panel__head"><h2 id="g-h3">The eight metrics</h2></div>
       <div class="grp__scroll" tabindex="0" role="region" aria-label="Metrics table, scrolls sideways on narrow screens"><table id="g-table" class="grp__table"></table></div>
+      <p id="g-tnote" class="foot" hidden></p>
       <p class="foot">P is the percentile (100 is best; strikes absorbed are inverted). The bar is the percentile; the dot marks the best in each row, ties included.</p>
     </section>
     <Fragment set:html={fightRows("group").replace('class="panel row"', 'class="panel row is-skel" inert')} />
     <section class="grp__fighters" aria-labelledby="g-h1">
       <div class="panel__head"><h2 id="g-h1">Fighters</h2><span class="panel__aside" id="g-pop"></span></div>
       <ul id="g-legend" class="grp__cards"></ul>
+      <div id="g-members" class="grp__members" role="region" aria-label="Fighters in the category" hidden></div>
     </section>
     <p id="live" class="sr" aria-live="polite"></p>
   </main>

@@ -780,6 +780,7 @@ body[data-glow="none"]::before { background: none; }
   .col > .pick { height: auto; min-height: 56px; }
   .dd__btn, .pick .combo__input { height: 44px; }
   .pick__go { width: 44px; height: 44px; }
+  .pick__tab, .grp__mact .ghost, .grp__more, .grp__mfilter { min-height: 44px; }
   .seg button, .pick__filters .seg button, .seg__num { height: 44px; min-width: 44px; }
   .brand { min-height: 44px; }
   .dd__menu [role="option"], .combo__list [role="option"], .menu__item { min-height: 44px; align-items: center; }
@@ -1063,6 +1064,9 @@ body[data-glow="none"]::before { background: none; }
 .pick.is-off { opacity: 0.55; }
 .grp__notes { display: grid; gap: 4px; }
 .grp__notes:empty { display: none; }
+.grp__catnote { margin: 0 0 8px; }
+.grp__catnote[hidden], #g-tnote[hidden] { display: none; }
+.grp__avg { margin-left: 4px; font-weight: 500; color: var(--faint); font-size: 11px; }
 .grp__legend { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 .grp__item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); box-shadow: inset 3px 0 0 var(--gc); min-width: 0; }
 .grp__who { display: grid; flex: 1; min-width: 0; }
@@ -1292,6 +1296,8 @@ body[data-glow="none"]::before { background: none; }
 .grp__card .grp__rm { position: absolute; top: 8px; right: 8px; z-index: 3; background: rgb(0 0 0 / 0.45); color: var(--text); }
 .grp__card .dcard__photo .credit { top: 60px; }
 .grp__card .grp__rm:hover { background: rgb(0 0 0 / 0.7); }
+.grp__card--cat { border: 1.5px dashed rgb(255 255 255 / 0.35); }
+.grp__initials span { transform: none; font-size: clamp(56px, 7vw, 88px); color: rgb(255 255 255 / 0.55); }
 .grp__card .nodata { font-size: 12px; color: var(--faint); }
 .grp__slot { display: grid; place-items: center; min-height: 320px; border: 1px dashed var(--line); border-radius: var(--r); color: var(--faint); font-size: 13px; }
 .skel { display: block; width: 56px; height: 14px; border-radius: 4px; background: rgb(255 255 255 / 0.08); }
@@ -1299,3 +1305,48 @@ body[data-glow="none"]::before { background: none; }
 .is-skel [data-chart] { position: relative; border-radius: 10px; background: repeating-linear-gradient(to top, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 25%); }
 .is-skel [data-chart]::after { content: "Add at least 2 fighters"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); font-size: 13px; }
 .is-skel .panel__head, .is-skel .ret__side, .is-skel .career__pick { opacity: 0.45; }
+
+/* ---------- groups: Fighters | Categories tabs of the picker, members panel (spec §15.1 #5, #9) ---------- */
+.pick__tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.pick__tab { height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: 600 13px var(--ui); cursor: pointer; }
+.pick__tab:hover { color: var(--text); background: var(--panel-2); }
+.pick__tab[aria-selected="true"] { color: var(--text); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
+.pick[data-mode="categories"] .dd { display: none; }
+/* the list normally reaches left over the gender/division menus; without them it lines up with the picker */
+.pick[data-mode="categories"] .combo__list { left: -6px; right: -6px; }
+.grp__more { justify-self: start; }
+.grp__members { display: grid; gap: 10px; }
+.grp__members[hidden] { display: none; }
+.grp__mfilter { width: 100%; max-width: 320px; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: rgb(255 255 255 / 0.07); color: var(--text); font: 500 14px var(--ui); }
+.grp__mlist { display: grid; gap: 2px; max-height: min(420px, 60vh); overflow-y: auto; padding: 0; margin: 0; list-style: none; }
+.grp__mrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; min-height: 44px; padding: 2px 6px 2px 10px; border-radius: 8px; }
+.grp__mrow:hover { background: rgb(255 255 255 / 0.06); }
+.grp__mwho { display: grid; min-width: 0; }
+.grp__mwho b { font-weight: 650; overflow-wrap: anywhere; }
+.grp__mwho span { color: var(--faint); font-size: 12px; }
+.grp__mact { display: flex; gap: 4px; align-items: center; }
+.grp__mact .ghost { height: 32px; padding: 0 10px; font-size: 13px; cursor: pointer; }
+.grp__mact .ghost:hover { background: var(--panel-2); }
+.grp__mact .ghost:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Big groups (spec §15.1 #12): sticky first column, compact cards, Add all */
+.grp__table thead th:first-child, .grp__table tbody th { position: sticky; left: 0; z-index: 1; background: #141519; }
+.grp__table thead th:not(:first-child), .grp__table td { min-width: 120px; }
+.grp__cards--compact { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 6px; }
+.grp__cards--compact .grp__card--cat { grid-column: 1 / -1; }
+.grp__cards--compact .grp__card--cat { display: flex; align-items: center; }
+.grp__cards--compact .grp__card--cat .dcard__photo { flex: 0 0 96px; width: 96px; aspect-ratio: 1; border-radius: var(--r) 0 0 var(--r); }
+.grp__cards--compact .grp__card--cat .grp__initials span { font-size: 36px; }
+.grp__cards--compact .grp__card--cat .dcard__body { flex: 1; margin-top: 0; padding: 12px 16px; }
+.grp__chip { display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 12px; border-radius: 10px; background: var(--panel-2); box-shadow: inset 3px 0 0 var(--gc); min-width: 0; }
+.grp__chip .grp__dot { margin: 0; }
+.grp__chipwho { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
+.grp__chipwho a { font-weight: 650; overflow-wrap: anywhere; }
+.grp__chipwho span { color: var(--faint); font-size: 12px; }
+.grp__all { justify-self: start; min-height: 44px; cursor: pointer; }
+.grp__mrow[data-poly]:hover, .grp__table [data-poly]:hover { background-color: rgb(255 255 255 / 0.04); }
+
+/* Per-fight charts with only categories in the group (spec §15.1 #8): an explicit empty state, without the chart's legend text. */
+.chart--empty { position: relative; border-radius: 10px; background: repeating-linear-gradient(to top, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 25%); }
+.chart--empty::after { content: "Add a fighter to see fight-by-fight charts"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); font-size: 13px; }
+.view--empty .desc:not(.grp__catnote), .view--empty .ret__side { display: none; }

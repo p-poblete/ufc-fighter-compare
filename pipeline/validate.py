@@ -17,6 +17,7 @@ VOLUME_TOLERANCE = 0.995
 MIN_DATE = date(2010, 1, 1)
 MAX_FIGHTER_BYTES = 50_000
 MAX_DIRECTORY_GZIP = 300_000
+MAX_GROUPS_BYTES = 60_000
 
 
 @dataclass
@@ -49,6 +50,7 @@ def validate(
     today: date | None = None,
     champions: pd.DataFrame | None = None,
     directory: list[dict] | None = None,
+    groups: list[dict] | None = None,
 ) -> Report:
     report = Report()
     err = report.errors.append
@@ -125,6 +127,11 @@ def validate(
         size = len(gzip.compress(json.dumps(directory, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 9))
         if size > MAX_DIRECTORY_GZIP:
             err(f"directory.json: {size} bytes gzip > {MAX_DIRECTORY_GZIP}")
+
+    if groups is not None:
+        size = len(json.dumps(groups, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        if size > MAX_GROUPS_BYTES:
+            err(f"groups.json: {size} bytes > {MAX_GROUPS_BYTES}")
 
     if champions is not None:
         check_champions(champions, known, set(fights["weight_class"].dropna()), err)

@@ -316,7 +316,12 @@ def _write_if_changed(path: Path, text: str) -> None:
 
 
 def write_payloads(
-    out_dir: Path, index: list[dict], meta: dict, payloads: dict[str, dict], directory: list[dict] | None = None
+    out_dir: Path,
+    index: list[dict],
+    meta: dict,
+    payloads: dict[str, dict],
+    directory: list[dict] | None = None,
+    groups: list[dict] | None = None,
 ) -> None:
     # Update in place: deleting and recreating the whole folder makes the dev server's watcher lose
     # some files (404 until restart). Only changed files are rewritten and stale ones removed.
@@ -325,6 +330,8 @@ def write_payloads(
     _write_if_changed(out_dir / "index.json", _dump(index))
     if directory is not None:
         _write_if_changed(out_dir / "directory.json", _dump(directory))
+    if groups is not None:
+        _write_if_changed(out_dir / "groups.json", _dump(groups))
     _write_if_changed(out_dir / "meta.json", json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
     for slug, payload in payloads.items():
         _write_if_changed(fighters_dir / f"{slug}.json", _dump(payload))
