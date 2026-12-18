@@ -642,3 +642,4 @@ Cada corte con commit propio y revisión de censor; minos al final. Las decision
 - [x] P1. Límite de miembros · Piero, 2026-12-18: «hasta 10/15» → **15** (una constante; se baja a 10 si el radar no se lee).
 - [x] P2. Colores · Piero: «solamente que difieran» → paleta de 15 distinguibles entre sí sobre fondo oscuro, sin acercarse al rojo y azul de las esquinas; se comprueba con el validador del skill `dataviz`.
 - [x] P3. Tarjeta de categoría · Piero: **iniciales**.
+- [x] P4. Methods y Fight length en porcentajes cuando hay alguna categoría (hallazgo del pez dorado) · Piero, 2026-12-18: **sí**.
