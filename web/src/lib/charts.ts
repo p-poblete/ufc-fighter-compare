@@ -15,7 +15,8 @@ export interface Entry {
   f: Fighter;
   color: string;
 }
-type Range = "all" | "5y" | "3y" | "10";
+/** "all", `${n}y` (years back) or `${n}` (last n fights). */
+type Range = string;
 export type Mode = "points" | "line";
 type Chart = ReturnType<typeof echarts.init>;
 
@@ -52,10 +53,10 @@ function instance(el: HTMLElement) {
 /** Fights inside a time span; fights are stored newest first. Keeps each fight's index in the full list. */
 function inRange(fights: Fight[], range: Range, today = new Date()): { x: Fight; i: number }[] {
   const all = fights.map((x, i) => ({ x, i }));
-  if (range === "10") return all.slice(0, 10);
   if (range === "all") return all;
+  if (!range.endsWith("y")) return all.slice(0, Number(range));
   const cut = new Date(today);
-  cut.setFullYear(cut.getFullYear() - (range === "5y" ? 5 : 3));
+  cut.setFullYear(cut.getFullYear() - Number(range.slice(0, -1)));
   const iso = cut.toISOString().slice(0, 10);
   return all.filter(({ x }) => x.date >= iso);
 }
@@ -719,6 +720,29 @@ function wire(panel: Element, attr: string, redraw: () => void) {
   );
 }
 
+/** The time span chosen in a panel; a typed number is clamped to its input's min–max. */
+function rangeOf(panel: Element): Range {
+  const on = panel.querySelector<HTMLElement>('[data-range][aria-pressed="true"]');
+  const input = on?.querySelector("input");
+  if (!input) return "all";
+  const n = Math.min(Number(input.max), Math.max(Number(input.min), Math.round(Number(input.value) || Number(input.defaultValue))));
+  return on!.dataset.range === "y" ? `${n}y` : `${n}`;
+}
+/** Typing a number selects its option and redraws; leaving the field writes back the clamped value. */
+function wireRangeInputs(panel: Element, redraw: () => void) {
+  panel.querySelectorAll<HTMLInputElement>("[data-range] input").forEach((input) => {
+    const select = () => panel.querySelectorAll("[data-range]").forEach((x) => x.setAttribute("aria-pressed", String(x === input.parentElement)));
+    input.addEventListener("input", () => {
+      select();
+      redraw();
+    });
+    input.addEventListener("change", () => {
+      const r = rangeOf(panel);
+      input.value = r.endsWith("y") ? r.slice(0, -1) : r;
+    });
+  });
+}
+
 // ---------- tabbed chart block (fights.charts): ARIA tabs, one Time span and one Points/Line switch ----------
 const setParam = (k: string, v: string) => {
   try {
@@ -801,7 +825,7 @@ export function drawCharts(root: ParentNode, entries: Entry[], tones: string[] =
   for (const el of root.querySelectorAll<HTMLElement>("[data-chart]")) {
     const kind = el.dataset.chart;
     const panel = el.closest(".panel")!;
-    const range = () => pressed(panel, "data-range", "all") as Range;
+    const range = () => rangeOf(panel);
     const mode = () => pressed(panel, "data-mode", "points") as Mode;
     let draw: () => void;
     if (kind === "radar") draw = () => radar(el, entries, pressed(panel, "data-layer", "both"));
@@ -824,6 +848,7 @@ export function drawCharts(root: ParentNode, entries: Entry[], tones: string[] =
     resizer.observe(el);
     const redraw = () => drawers.get(el)?.();
     wire(panel, "data-range", redraw);
+    wireRangeInputs(panel, redraw);
     if (kind === "perf") wire(panel, "data-metric", redraw);
     if (kind === "career") panel.querySelector("[data-career-metric]")?.addEventListener("change", redraw);
     if (kind === "radar") {

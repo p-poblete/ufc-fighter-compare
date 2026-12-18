@@ -134,6 +134,13 @@ button { font: inherit; color: inherit; }
 .seg button { height: 28px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: 600 12px var(--ui); cursor: pointer; transition: background-color 150ms, color 150ms; }
 .seg button:hover { color: var(--text); }
 .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--text); color: var(--ground); }
+/* A segment with a number typed by hand ("[5] years", "Last [10]"). */
+.seg__num { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 9px; border-radius: 8px; color: var(--muted); font: 600 12px var(--ui); cursor: pointer; transition: background-color 150ms, color 150ms; }
+.seg__num:hover { color: var(--text); }
+.seg__num[aria-pressed="true"] { background: var(--text); color: var(--ground); }
+.num-in { width: 3.2ch; box-sizing: content-box; height: 20px; padding: 0 4px; border: 0; border-radius: 6px; background: rgb(255 255 255 / 0.1); color: inherit; font: inherit; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.num-in::-webkit-inner-spin-button, .num-in::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.seg__num[aria-pressed="true"] .num-in { background: rgb(0 0 0 / 0.12); }
 
 /* ---------- corner.identity ---------- */
 .id { grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 16px;
@@ -775,7 +782,7 @@ body[data-glow="none"]::before { background: none; }
   .col > .pick { height: auto; min-height: 56px; }
   .dd__btn, .pick .combo__input { height: 44px; }
   .pick__go { width: 44px; height: 44px; }
-  .seg button, .pick__filters .seg button { height: 44px; min-width: 44px; }
+  .seg button, .pick__filters .seg button, .seg__num { height: 44px; min-width: 44px; }
   .brand { min-height: 44px; }
   .dd__menu [role="option"], .combo__list [role="option"], .menu__item { min-height: 44px; align-items: center; }
   .dlg__close { width: 44px; height: 44px; }
@@ -996,6 +1003,11 @@ body[data-glow="none"]::before { background: none; }
 .dcard__body .badge::after { content: none; }
 .dcard__body .badge__tip { left: 8px; right: 8px; bottom: 8px; width: auto; transform: none; text-shadow: none; }
 .dir__active { justify-self: start; height: 42px; padding: 0 14px; }
+.dir__num { display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 12px; border-radius: 10px; background: rgb(255 255 255 / 0.07); color: var(--muted); font: 600 13px var(--ui); }
+.dir__num .num-in { height: 26px; font-size: 14px; color: var(--text); }
+.dir__num[data-on] { color: var(--text); }
+.dir__activebox { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dir__activebox .dir__active { justify-self: auto; }
 .car__more { flex: 0 0 auto; display: grid; place-items: center; scroll-snap-align: end; padding-inline: 8px; }
 .car__more .ghost { height: auto; min-height: 44px; padding: 8px 18px; flex-direction: column; gap: 2px; background: var(--panel-2); cursor: pointer; border: 0; font: 650 14px var(--ui); }
 .car__more small { color: var(--faint); font-weight: 500; font-size: 11px; }

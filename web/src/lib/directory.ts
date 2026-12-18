@@ -17,8 +17,10 @@ export interface DirState {
   archetype: string;
   spec: string[];
   discipline: string;
-  /** Fought in the last 2 years before the most recent fight in the data. */
+  /** Fought in the last `years` years before the most recent fight in the data. */
   active: boolean;
+  /** Years back that count as active (typed by hand, 1–30). */
+  years: number;
   /** "", "any" (any belt), or a belt kind. */
   belt: string;
   /** Minimum UFC fights since 2010 (0 = any). */
@@ -27,14 +29,18 @@ export interface DirState {
   q: string;
 }
 
-export const EMPTY: DirState = { gender: "", division: "", archetype: "", spec: [], discipline: "", active: false, belt: "", min: 0, sort: "best", q: "" };
+export const EMPTY: DirState = { gender: "", division: "", archetype: "", spec: [], discipline: "", active: false, years: 2, belt: "", min: 0, sort: "best", q: "" };
 export const BELTS: [string, string][] = [
   ["any", "Any belt"],
   ["champion", "Current champion"],
   ["interim", "Interim champion"],
   ["former", "Former champion"],
 ];
-export const MINS = [5, 10, 15];
+/** A whole number from text, kept within min–max; `fallback` when it is not a number. */
+export const clampInt = (v: string | null | undefined, min: number, max: number, fallback: number) => {
+  const n = Math.round(Number(v));
+  return v == null || v.trim() === "" || !Number.isFinite(n) ? fallback : Math.min(max, Math.max(min, n));
+};
 export const PAGE = 24;
 
 export interface DirOptions {
@@ -64,8 +70,9 @@ export function parseState(params: URLSearchParams, opt: DirOptions): DirState {
     spec: [...new Set((params.get("spec") ?? "").split(",").filter((k) => opt.specs.includes(k)))],
     discipline: pick("discipline", opt.disciplines),
     active: params.get("active") === "1",
+    years: clampInt(params.get("years"), 1, 30, 2),
     belt: pick("belt", BELTS.map(([k]) => k)),
-    min: MINS.includes(Number(params.get("min"))) ? Number(params.get("min")) : 0,
+    min: clampInt(params.get("min"), 0, 99, 0),
     sort: SORTS.some(([k]) => k === sort) ? (sort as SortKey) : "best",
     q: (params.get("q") ?? "").slice(0, 80),
   };
@@ -80,6 +87,7 @@ export function serializeState(s: DirState): string {
   if (s.spec.length) p.set("spec", s.spec.join(","));
   if (s.discipline) p.set("discipline", s.discipline);
   if (s.active) p.set("active", "1");
+  if (s.active && s.years !== 2) p.set("years", String(s.years));
   if (s.belt) p.set("belt", s.belt);
   if (s.min) p.set("min", String(s.min));
   if (s.sort !== "best") p.set("sort", s.sort);
@@ -92,12 +100,12 @@ export const isFiltered = (s: DirState) => !!(s.gender || s.division || s.archet
 
 /** Date of the most recent fight in the data (ISO). */
 const latest = (list: DirectoryEntry[]) => list.reduce((m, e) => (e.lf > m ? e.lf : m), "");
-/** The date two years before `iso` (ISO strings compare as dates). */
-const twoYearsBefore = (iso: string) => (iso ? `${Number(iso.slice(0, 4)) - 2}${iso.slice(4)}` : "");
+/** The date `n` years before `iso` (ISO strings compare as dates). */
+const yearsBefore = (iso: string, n: number) => (iso ? `${String(Number(iso.slice(0, 4)) - n).padStart(4, "0")}${iso.slice(4)}` : "");
 
 export function filterEntries(list: DirectoryEntry[], s: DirState): DirectoryEntry[] {
   const q = normalize(s.q);
-  const since = s.active ? twoYearsBefore(latest(list)) : "";
+  const since = s.active ? yearsBefore(latest(list), s.years) : "";
   return list.filter(
     (e) =>
       (!s.gender || e.g === s.gender) &&

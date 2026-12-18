@@ -436,14 +436,11 @@ export function centre(a: Fighter | null, b: Fighter | null, today?: Date): stri
 }
 
 // ---------- fights.* (full rows, with a time span) ----------
-const RANGES = [
-  ["all", "All"],
-  ["5y", "5 years"],
-  ["3y", "3 years"],
-  ["10", "Last 10"],
-] as const;
+// All, or a number typed by hand: years back from today, or the last N fights.
 const rangeControl = () =>
-  `<div class="seg" role="group" aria-label="Time span">${RANGES.map(([k, l], i) => `<button type="button" data-range="${k}" aria-pressed="${i === 0}">${l}</button>`).join("")}</div>`;
+  `<div class="seg" role="group" aria-label="Time span"><button type="button" data-range="all" aria-pressed="true">All</button>` +
+  `<label class="seg__num" data-range="y" aria-pressed="false"><input class="num-in" type="number" inputmode="numeric" min="1" max="30" value="5" aria-label="Years back">years</label>` +
+  `<label class="seg__num" data-range="n" aria-pressed="false">Last<input class="num-in" type="number" inputmode="numeric" min="1" max="99" value="10" aria-label="Last fights"></label></div>`;
 
 /** Metric ids of the career chart (labels live in charts.ts next to their formulas). */
 export const CAREER_METRICS: [string, string][] = [

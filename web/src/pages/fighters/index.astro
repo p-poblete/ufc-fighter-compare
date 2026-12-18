@@ -16,9 +16,12 @@ import Base from "../../layouts/Base.astro";
       <select id="dir-d" aria-label="Division"><option value="">All divisions</option></select>
       <select id="dir-a" aria-label="Archetype"><option value="">All archetypes</option></select>
       <select id="dir-b" aria-label="Belt"><option value="">No belt filter</option></select>
-      <select id="dir-m" aria-label="Minimum UFC fights"><option value="0">Any number of fights</option></select>
+      <label class="dir__num" id="dir-m-wrap">Min. UFC fights<input id="dir-m" class="num-in" type="number" inputmode="numeric" min="0" max="99" value="0" /></label>
       <select id="dir-s" aria-label="Sort by"></select>
-      <button type="button" class="dir__spec dir__active" id="dir-active" aria-pressed="false" title="Fought in the 2 years before the latest fight in the data">Active (last 2 years)</button>
+      <div class="dir__activebox">
+        <button type="button" class="dir__spec dir__active" id="dir-active" aria-pressed="false" title="Fought in the years before the latest fight in the data">Active</button>
+        <label class="dir__num" id="dir-y-wrap">last<input id="dir-y" class="num-in" type="number" inputmode="numeric" min="1" max="30" value="2" aria-label="Active in the last years" />years</label>
+      </div>
       <fieldset class="dir__specs"><legend>Fighting base</legend><div id="dir-discs" class="dir__specs-row"></div></fieldset>
       <fieldset class="dir__specs"><legend>Specialties (all selected must apply)</legend><div id="dir-specs" class="dir__specs-row"></div></fieldset>
       <button type="button" class="ghost dir__clear" id="dir-clear" hidden>Clear filters</button>
@@ -45,7 +48,7 @@ import Base from "../../layouts/Base.astro";
   <script>
     import { loadDirectory } from "../../lib/data";
     import type { DirectoryEntry } from "../../lib/data";
-    import { BELTS, EMPTY, MINS, PAGE, SORTS, isFiltered, optionsOf, parseState, serializeState, view } from "../../lib/directory";
+    import { BELTS, EMPTY, PAGE, clampInt, SORTS, isFiltered, optionsOf, parseState, serializeState, view } from "../../lib/directory";
     import type { DirState } from "../../lib/directory";
     import { fitBadges } from "../../lib/fit";
     import { ARCHETYPES, FACT_ICONS, SPECIALTIES, svgIcon } from "../../lib/icons";
@@ -57,7 +60,7 @@ import Base from "../../layouts/Base.astro";
     const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const q = $<HTMLInputElement>("dir-q");
     const selG = $<HTMLSelectElement>("dir-g"), selD = $<HTMLSelectElement>("dir-d"), selA = $<HTMLSelectElement>("dir-a");
-    const selB = $<HTMLSelectElement>("dir-b"), selM = $<HTMLSelectElement>("dir-m"), discs = $("dir-discs"), active = $<HTMLButtonElement>("dir-active"), selS = $<HTMLSelectElement>("dir-s");
+    const selB = $<HTMLSelectElement>("dir-b"), selM = $<HTMLInputElement>("dir-m"), inY = $<HTMLInputElement>("dir-y"), discs = $("dir-discs"), active = $<HTMLButtonElement>("dir-active"), selS = $<HTMLSelectElement>("dir-s");
     const specs = $("dir-specs"), clear = $<HTMLButtonElement>("dir-clear"), count = $("dir-count");
     const track = $<HTMLUListElement>("car-track"), msg = $("car-msg"), ctl = $("car-ctl");
     const prev = $<HTMLButtonElement>("car-prev"), next = $<HTMLButtonElement>("car-next");
@@ -204,7 +207,10 @@ import Base from "../../layouts/Base.astro";
       selD.value = state.division;
       selA.value = state.archetype;
       selB.value = state.belt;
-      selM.value = String(state.min);
+      if (document.activeElement !== selM) selM.value = String(state.min);
+      if (document.activeElement !== inY) inY.value = String(state.years);
+      $("dir-m-wrap").toggleAttribute("data-on", state.min > 0);
+      $("dir-y-wrap").toggleAttribute("data-on", state.active);
       active.setAttribute("aria-pressed", String(state.active));
       discs.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.setAttribute("aria-pressed", String(state.discipline === b.dataset.k)));
       selS.value = state.sort;
@@ -228,14 +234,17 @@ import Base from "../../layouts/Base.astro";
     selD.addEventListener("change", () => change({ division: selD.value }));
     selA.addEventListener("change", () => change({ archetype: selA.value }));
     selB.addEventListener("change", () => change({ belt: selB.value }));
-    selM.addEventListener("change", () => change({ min: Number(selM.value) }));
+    // Typed numbers filter as you type; leaving the field shows the value kept (clamped).
+    selM.addEventListener("input", () => change({ min: clampInt(selM.value, 0, 99, 0) }));
+    selM.addEventListener("change", () => (selM.value = String(state.min)));
+    inY.addEventListener("input", () => change({ active: true, years: clampInt(inY.value, 1, 30, state.years) }));
+    inY.addEventListener("change", () => (inY.value = String(state.years)));
     active.addEventListener("click", () => change({ active: !state.active }));
     discs.addEventListener("click", (ev) => {
       const b = (ev.target as HTMLElement).closest<HTMLButtonElement>("button[data-k]");
       if (b) change({ discipline: state.discipline === b.dataset.k ? "" : b.dataset.k! });
     });
     selB.insertAdjacentHTML("beforeend", BELTS.map(([k, l]) => opt(k, l)).join(""));
-    selM.insertAdjacentHTML("beforeend", MINS.map((n) => opt(String(n), `${n}+ UFC fights`)).join(""));
     selS.addEventListener("change", () => change({ sort: selS.value as DirState["sort"] }));
     selS.innerHTML = SORTS.map(([k, l]) => opt(k, l)).join("");
     specs.innerHTML = Object.entries(SPECIALTIES)

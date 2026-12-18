@@ -119,3 +119,8 @@ Actualizado: 2026-12-02
 ### Siguiente paso (v0.11)
 1. Push cuando Piero lo confirme; después revisar la vista a ojo en el despliegue.
 2. Menores abiertos: columnas Result/Betting vs Striking/Grappling desiguales en escritorio; segmento «suelo» tenue en la dona.
+
+## Rangos a mano (2026-12-18, sin commit)
+- Gráficos (Performance/Returns/Length): `All · [5] years · Last [10]` con campos numéricos (años 1–30, peleas 1–99; se recorta al salir). Quitado el preset «3 years». `rangeOf`/`wireRangeInputs` en charts.ts; `Range` = "all" | "Ny" | "N".
+- Directorio: «Active» + «last [2] years» (`years` en el estado y en la URL solo si ≠ 2) y «Min. UFC fights [0]» numérico (0–99; `clampInt` en directory.ts, `MINS` retirado).
+- Verificado: tsc, build 10.058 páginas, Chromium headless (puntos cambian según el rango, URL y recarga, 360 px sin desborde, sin errores de consola). Falta revisión visual de Piero.
