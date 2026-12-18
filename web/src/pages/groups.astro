@@ -39,8 +39,14 @@ const women = all.filter((d) => d.startsWith("Women's")).sort((x, y) => rank(x) 
     <Fragment set:html={fightRows("group").replace('class="panel row"', 'class="panel row is-skel" inert')} />
     <section class="grp__fighters" aria-labelledby="g-h1">
       <div class="panel__head"><h2 id="g-h1">Fighters</h2><span class="panel__aside" id="g-pop"></span></div>
-      <ul id="g-legend" class="grp__cards"></ul>
-      <div id="g-members" class="grp__members" role="region" aria-label="Fighters in the category" hidden></div>
+      <div class="car" aria-roledescription="carousel" aria-label="Fighters in the group">
+        <ul class="car__track" id="g-legend" tabindex="0" aria-label="Fighters in the group. Use the left and right arrow keys to scroll."></ul>
+        <div class="car__ctl" id="car-ctl">
+          <button type="button" class="car__btn" id="car-prev" aria-label="Previous fighters" aria-controls="g-legend">‹</button>
+          <div class="car__bar" id="car-bar" role="progressbar" aria-label="Carousel position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="car-fill"></span></div>
+          <button type="button" class="car__btn" id="car-next" aria-label="Next fighters" aria-controls="g-legend">›</button>
+        </div>
+      </div>
     </section>
     <p id="live" class="sr" aria-live="polite"></p>
   </main>
