@@ -572,17 +572,23 @@ const SHORT: Record<string, string> = {
  *  result and method between them, and the chips. `level` sets the title element (h2 with id "dlg-title" in the
  *  dialog, h1 on the page); `close` adds the dialog's close button; `links` turns the names into profile links
  *  (the page gives side `a` the first name and `x.opponent` the second). */
+const fightMeta = (x: Fight) => [dateLong(x.date), x.weight_class ? esc(x.weight_class) : null, x.title ? "Title bout" : "Non-title bout"].filter(Boolean).join(" · ");
+/** First name small above, last name large below. */
+const splitName = (full: string) => {
+  const last = lastName(full);
+  const first = full.slice(0, full.length - last.length).trim();
+  return `${first ? `<small>${esc(first)}</small>` : ""}<b>${esc(last)}</b>`;
+};
+
 export function faceoff(f: Pick<Fighter, "name" | "slug">, x: Fight, o: { level: "h1" | "h2"; close?: boolean; links?: boolean }): string {
-  const meta = [dateLong(x.date), x.weight_class ? esc(x.weight_class) : null, x.title ? "Title bout" : "Non-title bout"].filter(Boolean).join(" · ");
+  const meta = fightMeta(x);
   const chips = [
     x.method_detail ? esc(x.method_detail) : esc(x.method),
     x.round ? `Round ${x.round}${x.round_time_s != null ? ` · ${clock(x.round_time_s)}` : ""}` : null,
     x.fight_time_s != null ? `${clock(x.fight_time_s)} fight time` : null,
   ].filter(Boolean).map((c) => `<li>${c}</li>`).join("");
   const name = (full: string, slug: string, side: "a" | "b") => {
-    const last = lastName(full);
-    const first = full.slice(0, full.length - last.length).trim();
-    const inner = `${first ? `<small>${esc(first)}</small>` : ""}<b>${esc(last)}</b>`;
+    const inner = splitName(full);
     return o.links
       ? `<a class="dface__n dface__n--${side}" href="/fighters/${slug}/">${inner}</a>`
       : `<span class="dface__n dface__n--${side}">${inner}</span>`;
@@ -595,41 +601,63 @@ export function faceoff(f: Pick<Fighter, "name" | "slug">, x: Fight, o: { level:
     </header>`;
 }
 
+/** fight.page header: meta line and Compare link; each corner's identity card (same as the comparison), the winner's
+ *  wrapped in a block with a WINNER band; between them one block (Result, then betting). */
+export function fightHead(a: Fighter, b: Fighter, x: Fight): string {
+  const winner = x.result === "W" ? "a" : x.result === "L" ? "b" : null;
+  const side = (f: Fighter, tone: "a" | "b") =>
+    `<div class="col--${tone} fhead__side"${winner === tone ? " data-winner" : ""}>${winner === tone ? `<p class="fhead__win">Winner</p>` : ""}${identity(f, tone)}</div>`;
+  return `<header class="fhead">
+      <div class="fhead__top">
+        <div class="fhead__title"><p class="fhead__date"><time datetime="${x.date}">${dateLong(x.date)}</time></p>
+          <p class="fhead__bout">${x.title ? `<span class="fhead__belt" aria-hidden="true">${beltIcons([{ division: x.weight_class ?? "", kind: "champion" }]).replace(/ title="[^"]*"/, "")}</span>` : ""}${x.weight_class ? esc(x.weight_class) : "Catch weight"} ${x.title ? "title bout" : "bout"}</p></div>
+        <a class="ghost ghost--sm fhead__cmp" href="/?a=${a.slug}&amp;b=${b.slug}">Compare ${esc(lastName(a.name))} and ${esc(lastName(b.name))}</a></div>
+      <h1 class="sr">${esc(a.name)} vs ${esc(b.name)}: ${RESULT[x.result].toLowerCase()} for ${esc(a.name)}</h1>
+      <div class="fhead__row">${side(a, "a")}
+        <div class="fhead__mid"${winner ? ` data-tone="${winner}"` : ""}>${fightResult(x, fightOdds(x, a.name, b.name))}</div>
+        ${side(b, "b")}</div>
+    </header>`;
+}
+
+/** Betting, inside the Result block: odds and return on 100 mirrored (A | label | B), then the fair-chance bar. */
+function fightOdds(x: Fight, aName: string, bName: string): string {
+  if (!x.odds && !x.opp_odds) return `<p class="muted fodds__none">No odds for this fight</p>`;
+  const retA = x.odds ? (x.result === "W" ? 100 * (x.odds - 1) : x.result === "L" ? -100 : 0) : null;
+  const retB = x.opp_odds ? (x.result === "L" ? 100 * (x.opp_odds - 1) : x.result === "W" ? -100 : 0) : null;
+  const money = (v: number | null) => (v == null ? DASH : `<b class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v))}</b>`);
+  const odd = (v: number | null | undefined) => (v ? `<b>${v.toFixed(2)}</b>` : DASH);
+  const row = (l: string, va: string, vb: string) => `<div class="fodds__row"><span class="fodds__a">${va}</span><span class="fodds__l">${l}</span><span class="fodds__b">${vb}</span></div>`;
+  const fair = x.odds && x.opp_odds ? x.implied_prob_fair : null;
+  const pa = fair == null ? null : Math.round(fair * 100);
+  const bar = pa == null ? "" : `<div class="fbar" role="img" aria-label="Fair win chance: ${esc(aName)} ${pa}%, ${esc(bName)} ${100 - pa}%"><i class="fbar__a" style="width:${pa}%"></i><i class="fbar__b"></i></div>
+      <p class="fbar__v"><b class="a">${pa}%</b><span class="muted" title="Each side's 1/odds over the sum of both: the bookmaker's margin removed">Fair win chance</span><b class="b">${100 - pa}%</b></p>`;
+  return `<div class="fodds"><h3 class="fodds__t">Betting</h3>${row("Odds", odd(x.odds), odd(x.opp_odds))}${row("On 100", money(retA), money(retB))}${bar}</div>`;
+}
+
 /** Scheduled rounds are not in the data: 5 for a title fight or one that went past round 3, else 3. */
 export function scheduledRounds(x: Fight): number {
   return x.title || (x.round ?? 0) > 3 ? 5 : 3;
 }
 
-/** fight.page Result panel: method and detail, round bar (final round marked with the minute), fight time. */
-export function fightResult(x: Fight): string {
-  const n = scheduledRounds(x);
-  const bar = x.round
-    ? `<ol class="rbar" style="--n:${Math.max(n, x.round)}" aria-label="Ended in round ${x.round}${x.round_time_s != null ? ` at ${clock(x.round_time_s)}` : ""}">${Array.from({ length: Math.max(n, x.round) }, (_, i) => {
+/** fight.page Result, under "vs": how it ended, then the rounds one below the other; the last round is marked
+ *  in white with the minute; rounds not reached are faint. Scheduled rounds are inferred. A decision shows only its detail. */
+export function fightResult(x: Fight, extra = ""): string {
+  const n = Math.max(scheduledRounds(x), x.round ?? 0);
+  const dec = x.method === "DEC" && !!x.method_detail;
+  const how = x.result === "D" ? "Draw" : x.result === "NC" ? "No contest" : esc(dec ? x.method_detail! : x.method);
+  const detail = !dec && x.method_detail && x.method_detail !== x.method ? esc(x.method_detail) : "";
+  const rounds = x.round
+    ? `<ol class="frounds" aria-label="Ended in round ${x.round} of ${n}" title="Scheduled rounds inferred: 5 for a title fight or one past round 3, else 3">${Array.from({ length: n }, (_, i) => {
         const r = i + 1;
-        return `<li${r === x.round ? ` class="rbar__end"` : ""}><span>R${r}</span>${r === x.round && x.round_time_s != null ? `<b>${clock(x.round_time_s)}</b>` : ""}</li>`;
-      }).join("")}</ol><p class="muted rbar__note">Scheduled rounds inferred</p>`
+        const st = r < x.round! ? "done" : r === x.round ? "end" : "left";
+        const t = st === "done" ? "5:00" : st === "end" ? (x.round_time_s != null ? clock(x.round_time_s) : "") : "";
+        return `<li class="frounds__r frounds__r--${st}"><span>Round ${r}</span>${t ? `<b>${t}</b>` : ""}${st === "end" && x.method !== "DEC" ? `<small>Finish</small>` : ""}</li>`;
+      }).join("")}</ol>`
     : "";
-  return `<section class="panel fpanel" aria-labelledby="fp-result"><h2 class="fpanel__t" id="fp-result">Result</h2>
-    <p class="fres"><b>${esc(x.method)}</b>${x.method_detail ? ` <span class="muted">${esc(x.method_detail)}</span>` : ""}</p>
-    ${bar}
-    <p class="fpanel__row"><span class="muted">Fight time</span><b>${x.fight_time_s != null ? clock(x.fight_time_s) : DASH}</b></p></section>`;
-}
-
-/** fight.page Betting panel from side A's view: odds, fair chance as a red/blue split bar, return on 100. */
-export function fightBetting(x: Fight, aName: string, bName: string): string {
-  const head = `<section class="panel fpanel" aria-labelledby="fp-bet"><h2 class="fpanel__t" id="fp-bet">Betting</h2>`;
-  if (!x.odds && !x.opp_odds) return `${head}<p class="muted">No odds</p></section>`;
-  const ret = x.odds ? (x.result === "W" ? 100 * (x.odds - 1) : x.result === "L" ? -100 : 0) : null;
-  const oppRet = x.opp_odds ? (x.result === "L" ? 100 * (x.opp_odds - 1) : x.result === "W" ? -100 : 0) : null;
-  const money = (v: number | null) => (v == null ? DASH : `${v > 0 ? "+" : ""}${Math.round(v)}`);
-  const fair = x.odds && x.opp_odds ? x.implied_prob_fair : null;
-  const pa = fair == null ? null : Math.round(fair * 100);
-  const bar = pa == null ? "" : `<div class="fbar" role="img" aria-label="Fair win chance: ${esc(aName)} ${pa}%, ${esc(bName)} ${100 - pa}%"><i class="fbar__a" style="width:${pa}%"></i><i class="fbar__b"></i></div>
-    <p class="fbar__v"><b class="a">${pa}%</b><span class="muted">Fair win chance</span><b class="b">${100 - pa}%</b></p>`;
-  const odd = (v: number | null) => (v ? v.toFixed(2) : DASH);
-  return `${head}<table class="fbet"><thead><tr><th scope="col"><span class="sr">Fighter</span></th><th scope="col" class="a">${esc(lastName(aName))}</th><th scope="col" class="b">${esc(lastName(bName))}</th></tr></thead>
-    <tbody><tr><th scope="row">Odds</th><td>${odd(x.odds)}</td><td>${odd(x.opp_odds)}</td></tr>
-    <tr><th scope="row">Return on 100</th><td>${money(ret)}</td><td>${money(oppRet)}</td></tr></tbody></table>${bar}</section>`;
+  return `<section class="fres" aria-labelledby="fp-result"><h2 class="sr" id="fp-result">Result</h2>
+      <p class="fres__how"><b>${how}</b>${detail ? `<span>${detail}</span>` : ""}</p>
+      ${rounds}
+      <p class="fres__time"><span class="muted">Fight time</span> <b>${x.fight_time_s != null ? clock(x.fight_time_s) : DASH}</b></p>${extra}</section>`;
 }
 
 const pctOf = (n: number | null | undefined, d: number | null | undefined) => (n == null || !d ? DASH : `${Math.round((n / d) * 100)}%`);
@@ -638,7 +666,7 @@ const pctOf = (n: number | null | undefined, d: number | null | undefined) => (n
 function strikeDonut(s: FightStats | null, tone: "a" | "b", name: string): string {
   const side = `<div class="fdon" data-tone="${tone}"><p class="fdon__n">${esc(lastName(name))}</p>`;
   const sp = strikeSplit(s);
-  if (!sp || !s) return `${side}${noData("no strike data for this fight")}</div>`;
+  if (!sp || !s) return `${side}${noData("no strike data")}</div>`;
   const total = sp.distance + sp.clinch + sp.ground;
   const parts: [string, number][] = [["Distance", sp.distance], ["Clinch", sp.clinch], ["Ground", sp.ground]];
   let at = 0;
@@ -652,37 +680,41 @@ function strikeDonut(s: FightStats | null, tone: "a" | "b", name: string): strin
     : "";
   const label = `${name}: ${s.sig_landed} significant strikes landed, ${sp.distance} at distance, ${sp.clinch} in the clinch, ${sp.ground} on the ground`;
   const legend = parts.map(([l, v], i) => `<li><i class="m${i}"></i>${l} <b>${v}</b></li>`).join("");
-  const kd = s.kd == null ? DASH : String(s.kd);
   return `${side}<svg class="fdon__svg" viewBox="0 0 42 42" role="img" aria-label="${esc(label)}"><circle class="fdon__bg" cx="21" cy="21" r="15.9155"/>${arcs}<text x="21" y="22.5" text-anchor="middle" class="fdon__tot">${s.sig_landed}</text></svg>
-    <ul class="fdon__leg">${legend}</ul>
-    <dl class="fdon__facts"><div><dt>Landed / attempted</dt><dd>${s.sig_landed} / ${s.sig_attempted ?? DASH}</dd></div><div><dt>Accuracy</dt><dd>${pctOf(s.sig_landed, s.sig_attempted)}</dd></div><div><dt>Knockdowns</dt><dd>${kd}</dd></div></dl></div>`;
+    <ul class="fdon__leg">${legend}</ul></div>`;
 }
 
-/** fight.page Striking panel: a donut per fighter (A left, B right); accepts null stats. */
-export function fightStriking(a: FightStats | null, b: FightStats | null, aName: string, bName: string): string {
-  return `<section class="panel fpanel" aria-labelledby="fp-str"><h2 class="fpanel__t" id="fp-str">Striking</h2>
-    <p class="muted fpanel__sub">Significant strikes landed, by range</p>
-    <div class="fdons">${strikeDonut(a, "a", aName)}${strikeDonut(b, "b", bName)}</div></section>`;
+/** A mirrored row: A's value and bar, the label, B's bar and value. Bars are each side's share of the pair
+ *  (`abs`: the value itself, for rates 0–1);
+ *  the better side of the row is highlighted; a row where both are 0 is dimmed. */
+function mirrorRow(label: string, va: number | null, vb: number | null, show: (side: "a" | "b") => string, better: "hi" | "lo", abs = false): string {
+  const has = va != null && vb != null;
+  const total = has ? va + vb : 0;
+  const w = (v: number | null) => (v == null ? "0%" : abs ? `${Math.round(v * 100)}%` : has && total > 0 ? `${Math.round((v / total) * 100)}%` : "0%");
+  const win = has && va !== vb ? ((better === "hi") === va > vb ? "a" : "b") : null;
+  return `<div class="mrow${has && total === 0 ? " mrow--zero" : ""}"${win ? ` data-win="${win}"` : ""}><b class="mrow__v mrow__v--a">${show("a")}</b><span class="mrow__bar mrow__bar--a"><i style="width:${w(va)}"></i></span><span class="mrow__l">${label}</span><span class="mrow__bar mrow__bar--b"><i style="width:${w(vb)}"></i></span><b class="mrow__v mrow__v--b">${show("b")}</b></div>`;
 }
 
-/** fight.page Grappling panel: mirrored rows (value · label · value); the winning side of a row is highlighted. */
-export function fightGrappling(a: FightStats | null, b: FightStats | null): string {
-  const head = `<section class="panel fpanel" aria-labelledby="fp-grp"><h2 class="fpanel__t" id="fp-grp">Grappling</h2>`;
-  if (!hasGrapplingData(a) && !hasGrapplingData(b)) return `${head}${noData("no grappling data for this fight")}</section>`;
-  const ok = (s: FightStats | null) => (hasGrapplingData(s) ? s : null);
-  const sa = ok(a), sb = ok(b);
-  const row = (label: string, va: number | null, vb: number | null, show: (s: FightStats | null) => string, better: "hi" | "lo") => {
-    const win = va != null && vb != null && va !== vb ? ((better === "hi") === va > vb ? "a" : "b") : null;
-    return `<div class="grow"${win ? ` data-win="${win}"` : ""}><b class="grow__a">${show(sa)}</b><span class="grow__l">${label}</span><b class="grow__b">${show(sb)}</b></div>`;
-  };
-  const acc = (s: FightStats | null) => (s && s.td_attempted ? s.td! / s.td_attempted : null); // no attempts: no accuracy, never a 0 that "loses"
-  const rows = [
-    row("Takedowns", sa?.td ?? null, sb?.td ?? null, (s) => (s ? `${s.td} / ${s.td_attempted}` : DASH), "hi"),
-    row("Takedown accuracy", acc(sa), acc(sb), (s) => (s ? pctOf(s.td, s.td_attempted) : DASH), "hi"),
-    row("Times taken down", sa?.taken_down ?? null, sb?.taken_down ?? null, (s) => (s ? String(s.taken_down) : DASH), "lo"),
-    row("Submission attempts", sa?.sub_att ?? null, sb?.sub_att ?? null, (s) => (s ? String(s.sub_att) : DASH), "hi"),
-  ];
-  return `${head}<div class="grows">${rows.join("")}</div></section>`;
+/** fight.page Performance panel: A's donut | mirrored rows (striking, then grappling) | B's donut. */
+export function fightPerformance(a: FightStats | null, b: FightStats | null, aName: string, bName: string): string {
+  const s = { a, b };
+  const num = (k: keyof FightStats) => (t: "a" | "b") => (s[t]?.[k] == null ? DASH : String(s[t]![k]));
+  const stat = (label: string, k: keyof FightStats, better: "hi" | "lo") => mirrorRow(label, a?.[k] ?? null, b?.[k] ?? null, num(k), better);
+  const acc = (x: FightStats | null, n: keyof FightStats, d: keyof FightStats) => (x && x[n] != null && x[d] ? x[n]! / x[d]! : null);
+  const ratio = (label: string, n: keyof FightStats, d: keyof FightStats) =>
+    mirrorRow(label, acc(a, n, d), acc(b, n, d), (t) => pctOf(s[t]?.[n], s[t]?.[d]), "hi", true);
+  const pair = (label: string, n: keyof FightStats, d: keyof FightStats) =>
+    mirrorRow(label, a?.[n] ?? null, b?.[n] ?? null, (t) => (s[t]?.[n] == null ? DASH : `${s[t]![n]} <small>/ ${s[t]![d] ?? DASH}</small>`), "hi");
+  const grp = hasGrapplingData(a) || hasGrapplingData(b);
+  const rows = `<div class="fperf__rows">
+      <h3 class="fperf__t">Striking</h3>
+      ${pair("Sig. strikes", "sig_landed", "sig_attempted")}${ratio("Sig. accuracy", "sig_landed", "sig_attempted")}${pair("Total strikes", "str_landed", "str_attempted")}${stat("Knockdowns", "kd", "hi")}
+      <h3 class="fperf__t">Grappling</h3>
+      ${grp ? `${pair("Takedowns", "td", "td_attempted")}${ratio("Takedown accuracy", "td", "td_attempted")}${stat("Times taken down", "taken_down", "lo")}${stat("Submission attempts", "sub_att", "hi")}` : noData("no grappling data for this fight")}
+    </div>`;
+  return `<section class="panel fpanel fperf" aria-labelledby="fp-perf"><h2 class="fpanel__t" id="fp-perf">Performance</h2>
+    <div class="fperf__grid">${strikeDonut(a, "a", aName)}${rows}${strikeDonut(b, "b", bName)}</div>
+    <p class="muted fpanel__sub">Donuts: significant strikes landed, by range. Bars: each fighter's share of the pair; for accuracy, the rate itself.</p></section>`;
 }
 
 interface CtxRow {
@@ -694,7 +726,7 @@ interface CtxRow {
 const dateShort = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const fightHow = (x: Fight) => `${esc(x.method_detail || x.method)}${x.round && x.method !== "DEC" ? ` · R${x.round}` : ""}`;
 
-/** Fight-view panel 8: per fighter, the 2 fights before and after this one, mirrored (A | B). */
+/** Fight-view panel 8: per fighter, the 2 fights after and before this one, newest first, mirrored (A | B). */
 export function fightContext(cols: { name: string; before: CtxRow[]; here: CtxRow; after: CtxRow[] }[]): string {
   const row = (r: CtxRow) => {
     const x = r.x;
@@ -706,7 +738,7 @@ export function fightContext(cols: { name: string; before: CtxRow[]; here: CtxRo
   };
   const col = (c: (typeof cols)[number]) =>
     `<div class="fctx__col"><h3 class="fctx__n">${esc(c.name)}</h3><ol class="fights" aria-label="${esc(c.name)} career around this fight">
-      ${c.before.length ? c.before.map(row).join("") : `<li class="fctx__note muted">First fight on record (since 2010)</li>`}${row(c.here)}${c.after.length ? c.after.map(row).join("") : `<li class="fctx__note muted">Latest fight</li>`}</ol></div>`;
+      ${c.after.length ? `<li class="fctx__sep">After this fight</li>${[...c.after].reverse().map(row).join("")}` : `<li class="fctx__note muted">Latest fight</li>`}${row(c.here)}<li class="fctx__sep">Before this fight</li>${c.before.length ? [...c.before].reverse().map(row).join("") : `<li class="fctx__note muted">First fight on record (since 2010)</li>`}</ol></div>`;
   return `<section class="panel fpanel" aria-labelledby="fp-ctx"><h2 class="fpanel__t" id="fp-ctx">Career context</h2><div class="fctx">${cols.map(col).join("")}</div></section>`;
 }
 
@@ -717,7 +749,7 @@ export function fightSameNight(items: { id: string; a: string; b: string; x: Fig
     const head = x.result === "W" ? `${esc(a)} def. ${esc(b)}` : `${esc(a)} vs ${esc(b)}`;
     const how = x.result === "W" ? fightHow(x) : x.result === "D" ? "Draw" : "No contest";
     return `<li><a class="fight" href="/fights/${id}/">
-      <span class="fctx__t" aria-hidden="true">${x.title ? beltIcons([{ division: x.weight_class ?? "", kind: "champion" }]).replace(/ title="[^"]*"/, "") : ""}</span>
+      ${x.title ? `<span class="fctx__t" aria-hidden="true">${beltIcons([{ division: x.weight_class ?? "", kind: "champion" }]).replace(/ title="[^"]*"/, "")}</span>` : ""}
       <span class="fight__main"><b>${head}</b><span>${how}${x.weight_class ? ` · ${esc(x.weight_class)}` : ""}${x.title ? " · Title bout" : ""}</span></span></a></li>`;
   };
   return `<section class="panel fpanel" aria-labelledby="fp-night"><h2 class="fpanel__t" id="fp-night">Same night · ${items.length} fight${items.length === 1 ? "" : "s"}</h2><ol class="fights fnight">${items.map(li).join("")}</ol></section>`;

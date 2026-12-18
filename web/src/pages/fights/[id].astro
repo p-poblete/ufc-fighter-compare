@@ -1,9 +1,8 @@
 ---
-// One static page per fight: face-off header, then Result and Betting (left), Striking and Grappling (right), Career context and Same night below.
+// One static page per fight: header (identity cards, odds, Result under the vs), Performance, Career context and Same night.
 import Base from "../../layouts/Base.astro";
 import { allFights, careerContext, sameNight } from "../../lib/fights-build";
-import { esc } from "../../lib/format";
-import { RESULT, faceoff, fightBetting, fightContext, fightGrappling, fightResult, fightSameNight, fightStriking } from "../../lib/render";
+import { RESULT, fightContext, fightHead, fightPerformance, fightSameNight } from "../../lib/render";
 
 export async function getStaticPaths() {
   return (await allFights()).map((p) => ({ params: { id: p.id }, props: { pair: p } }));
@@ -22,18 +21,18 @@ const desc = `${verdict} by ${x.method_detail || x.method}${x.round ? `, round $
 <Base title={`${a.f.name} vs ${b.f.name} · ${short} · UFC Fighter Compare`} description={desc} glow="pair">
   <main class="wide fview" data-tone="a">
     <div class="fview__head">
-      <Fragment set:html={faceoff(a.f, x, { level: "h1", links: true })} />
-      <p class="dlg__actions"><a class="cta" href={`/?a=${a.f.slug}&b=${b.f.slug}`}>Compare {a.f.name} and {b.f.name}</a></p>
+      <Fragment set:html={fightHead(a.f, b.f, x)} />
     </div>
-    <div class="fview__grid">
-      <div class="fview__col">
-        <Fragment set:html={fightResult(x) + fightBetting(x, a.f.name, b.f.name)} />
-      </div>
-      <div class="fview__col">
-        <Fragment set:html={fightStriking(x.stats, b.x.stats, a.f.name, b.f.name) + fightGrappling(x.stats, b.x.stats)} />
-      </div>
-    </div>
+    <Fragment set:html={fightPerformance(x.stats, b.x.stats, a.f.name, b.f.name)} />
     <Fragment set:html={fightContext(ctx)} />
     <Fragment set:html={fightSameNight(night)} />
   </main>
+  <script>
+    import { initFlip } from "../../lib/flip";
+    import { fitBadges } from "../../lib/fit";
+    initFlip();
+    fitBadges();
+    addEventListener("resize", () => fitBadges());
+    document.fonts?.ready.then(() => fitBadges());
+  </script>
 </Base>

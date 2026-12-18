@@ -124,3 +124,10 @@ Actualizado: 2026-12-02
 - Gráficos (Performance/Returns/Length): `All · [5] years · Last [10]` con campos numéricos (años 1–30, peleas 1–99; se recorta al salir). Quitado el preset «3 years». `rangeOf`/`wireRangeInputs` en charts.ts; `Range` = "all" | "Ny" | "N".
 - Directorio: «Active» + «last [2] years» (`years` en el estado y en la URL solo si ≠ 2) y «Min. UFC fights [0]» numérico (0–99; `clampInt` en directory.ts, `MINS` retirado).
 - Verificado: tsc, build 10.058 páginas, Chromium headless (puntos cambian según el rango, URL y recarga, 360 px sin desborde, sin errores de consola). Falta revisión visual de Piero.
+
+## Vista de pelea rediseñada (2026-12-18)
+- Cabecera: título grande centrado (división + «title bout» con cinturón) y fecha encima; «Compare» secundario. Tarjetas de identidad de la comparación (con volteo) a los lados; el ganador va en un bloque verde con banda WINNER. Centro: un bloque neutro con Result (método una sola vez; en decisión solo el detalle; asaltos apilados, el final en el color de la esquina ganadora) y Betting (cuotas, On 100, barra de probabilidad justa).
+- Performance: un bloque a todo el ancho (dona A | filas en espejo con barras | dona B); precisión con barra del valor real; filas a 0 atenuadas. Betting ya no es un panel aparte.
+- Career context: posteriores arriba («After this fight»), esta pelea, «Before this fight» y anteriores, de más reciente a más antigua.
+- Descartado por Piero: franja de Result, VS de fondo, colores por método (morado).
+- Verificado: tsc, check:fight-stats, build 10.058 páginas, capturas revisadas por linceo (los últimos retoques sin revisar a ojo).
