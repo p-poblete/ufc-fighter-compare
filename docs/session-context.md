@@ -1,6 +1,6 @@
 # Contexto de sesión — ufc-fighter-compare
 
-Actualizado: 2026-12-02
+Actualizado: 2026-12-18
 
 ## Estado
 - Repo público https://github.com/p-poblete/ufc-fighter-compare. Spec v0.2 aprobada en `docs/spec.md`.
@@ -131,3 +131,13 @@ Actualizado: 2026-12-02
 - Career context: posteriores arriba («After this fight»), esta pelea, «Before this fight» y anteriores, de más reciente a más antigua.
 - Descartado por Piero: franja de Result, VS de fondo, colores por método (morado).
 - Verificado: tsc, check:fight-stats, build 10.058 páginas, capturas revisadas por linceo (los últimos retoques sin revisar a ojo).
+
+## v0.12 Categorías en Groups (2026-12-18, commit 3818bca)
+- Estado: spec §15 aprobada por minos sin bloqueantes. Commit en local, sin push.
+- Contenido: `groups.json` en el pipeline (26 categorías con members, ids e iniciales fijos); URL mixta `?f=` con peleadores y categorías; selector Fighters/Categories; panel «See N fighters» con Add y Add all; categoría en radar, tabla, Methods y Fight length (porcentajes).
+- Decisiones de Piero: promedio A + lista de miembros en el panel; categoría sola = sus peleadores; sin límite de miembros (carga por tandas, colores solo distintos generados, radar fino, tarjetas compactas); iniciales; cabeceras de Fighters y Groups retiradas, tarjetas del directorio al final de Groups y esqueleto (5f481b5).
+- Verificaciones: pytest 128, ruff, tsc, build 10.058 páginas, revisiones visuales a 1280 y 390 px.
+
+### Siguiente paso (v0.12)
+1. Push y despliegue cuando Piero lo apruebe.
+2. Menores abiertos: (a) `groups-page.ts`: si falla la carga de un miembro con categoría sola, el aviso «A fighter could not load» queda pisado; (b) `pipeline/groups.py`: KeyError sin guarda si un miembro no tiene `ix` o peleas; (c) `r1_pct` sin uso en Groups (no hay tabla lateral); (d) radar ilegible con cientos de miembros (aceptado, P7; Piero decide si quiere tope).
